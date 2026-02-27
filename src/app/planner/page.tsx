@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -14,11 +13,11 @@ import { voiceTravelPlanner } from '@/ai/flows/voice-travel-planner';
 
 const languages = [
   { label: 'English', value: 'en' },
-  { label: 'Hindi', value: 'hi' },
-  { label: 'Telugu', value: 'te' },
-  { label: 'Tamil', value: 'ta' },
-  { label: 'Kannada', value: 'kn' },
-  { label: 'Bengali', value: 'bn' },
+  { label: 'Hindi (हिन्दी)', value: 'hi' },
+  { label: 'Telugu (తెలుగు)', value: 'te' },
+  { label: 'Tamil (தமிழ்)', value: 'ta' },
+  { label: 'Kannada (ಕನ್ನಡ)', value: 'kn' },
+  { label: 'Bengali (বাংলা)', value: 'bn' },
 ];
 
 export default function PlannerPage() {
@@ -31,19 +30,19 @@ export default function PlannerPage() {
   const [formData, setFormData] = useState({
     destination: '',
     numberOfDays: 3,
-    budget: 5000,
+    budget: 50000,
     numberOfPeople: 1,
     interests: ['sightseeing'],
     transportMode: 'flight',
     startDate: new Date().toISOString().split('T')[0],
+    language: 'en'
   });
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const result = await generateItinerary(formData);
-      // In a real app we'd save this to a store/db. For demo, we'll pass via session storage or state.
+      const result = await generateItinerary({ ...formData, language: selectedLang });
       localStorage.setItem('currentTrip', JSON.stringify({ ...result, meta: formData }));
       router.push('/dashboard');
     } catch (error) {
@@ -60,9 +59,8 @@ export default function PlannerPage() {
       const result = await voiceTravelPlanner({
         userRequestText: voiceQuery,
         inputLanguage: selectedLang,
-        outputLanguage: 'en',
+        outputLanguage: selectedLang,
       });
-      // result contains the raw object which we can map to our UI
       localStorage.setItem('currentTrip', JSON.stringify({
         ...result.rawItineraryObject,
         itinerary: result.rawItineraryObject.dayWiseItinerary.map(d => ({
@@ -93,7 +91,7 @@ export default function PlannerPage() {
       <div className="flex flex-col items-center mb-12 text-center">
         <h1 className="text-4xl font-headline font-bold mb-4">Plan Your Adventure</h1>
         <p className="text-muted-foreground text-lg max-w-xl">
-          Use our manual forms or simply speak your request to our AI agents.
+          Use our manual forms or simply speak your request in your preferred language.
         </p>
         
         <div className="flex gap-2 mt-6 p-1 bg-secondary rounded-full">
@@ -114,11 +112,28 @@ export default function PlannerPage() {
         </div>
       </div>
 
+      <div className="flex justify-center mb-8">
+        <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-2xl border border-primary/10">
+          <Languages className="h-5 w-5 text-primary" />
+          <span className="text-sm font-medium">Select Language:</span>
+          <Select value={selectedLang} onValueChange={setSelectedLang}>
+            <SelectTrigger className="w-40 bg-background border-primary/20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {languages.map(l => (
+                <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       {!voiceMode ? (
         <Card className="glass-morphism border-primary/20">
           <CardHeader>
             <CardTitle className="font-headline">Trip Details</CardTitle>
-            <CardDescription>Enter your preferences and our agents will build the perfect plan.</CardDescription>
+            <CardDescription>Enter your preferences in ₹ (Rupees).</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleManualSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -126,7 +141,7 @@ export default function PlannerPage() {
                 <Label htmlFor="destination">Destination</Label>
                 <Input 
                   id="destination" 
-                  placeholder="e.g. Paris, Tokyo, Bali" 
+                  placeholder="e.g. Goa, Ladakh, Paris" 
                   required 
                   value={formData.destination}
                   onChange={(e) => setFormData({...formData, destination: e.target.value})}
@@ -157,7 +172,7 @@ export default function PlannerPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="budget">Total Budget ($)</Label>
+                <Label htmlFor="budget">Total Budget (₹)</Label>
                 <Input 
                   id="budget" 
                   type="number" 
@@ -218,29 +233,14 @@ export default function PlannerPage() {
       ) : (
         <Card className="glass-morphism border-accent/20">
           <CardHeader>
-            <div className="flex justify-between items-center">
-              <CardTitle className="font-headline">Voice & Multilingual Input</CardTitle>
-              <div className="flex items-center gap-2">
-                <Languages className="h-4 w-4 text-accent" />
-                <Select value={selectedLang} onValueChange={setSelectedLang}>
-                  <SelectTrigger className="w-32 bg-background/50 border-accent/50">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {languages.map(l => (
-                      <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            <CardTitle className="font-headline">Voice & Multilingual Input</CardTitle>
             <CardDescription>Speak or type your request in any regional language.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="relative">
               <textarea
                 className="w-full h-40 p-6 rounded-2xl bg-background/50 border-accent/20 focus:border-accent outline-none text-xl resize-none placeholder:text-muted-foreground/50"
-                placeholder={selectedLang === 'en' ? "e.g. Plan a 5 day beach trip to Bali for 2 people with luxury hotels..." : "अपनी यात्रा योजना यहाँ लिखें..."}
+                placeholder={selectedLang === 'en' ? "e.g. Plan a 5 day beach trip to Bali for 2 people..." : "अपनी यात्रा योजना यहाँ लिखें..."}
                 value={voiceQuery}
                 onChange={(e) => setVoiceQuery(e.target.value)}
               />
@@ -248,7 +248,6 @@ export default function PlannerPage() {
                 size="icon" 
                 className="absolute bottom-4 right-4 h-12 w-12 rounded-full bg-accent text-accent-foreground hover:bg-accent/80"
                 onClick={() => {
-                  // Simulate recording start
                   alert("Voice recording started (Simulated)");
                 }}
               >

@@ -1,10 +1,6 @@
 'use server';
 /**
  * @fileOverview A Genkit flow for voice-based travel planning with multilingual support.
- *
- * - voiceTravelPlanner - A function that processes a voice-based travel request, translates it, generates an itinerary, and translates the response back.
- * - VoiceTravelPlannerInput - The input type for the voiceTravelPlanner function.
- * - VoiceTravelPlannerOutput - The return type for the voiceTravelPlanner function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -18,141 +14,86 @@ const VoiceTravelPlannerInputSchema = z.object({
 });
 export type VoiceTravelPlannerInput = z.infer<typeof VoiceTravelPlannerInputSchema>;
 
-// Output Schemas for Itinerary
+// Output Schemas
 const ItineraryActivitySchema = z.object({
-  time: z.string().describe('Suggested time for the activity (e.g., "9:00 AM", "Morning", "Evening").'),
-  description: z.string().describe('Description of the activity or place.'),
-  estimatedCost: z.number().optional().describe('Estimated cost for this specific activity in USD.'),
-  notes: z.string().optional().describe('Any specific notes or recommendations for the activity.'),
+  time: z.string().describe('Suggested time for the activity.'),
+  description: z.string().describe('Description of the activity.'),
+  estimatedCost: z.number().optional().describe('Estimated cost in INR.'),
+  notes: z.string().optional().describe('Notes for the activity.'),
 });
 
 const ItineraryDaySchema = z.object({
-  day: z.number().describe('Day number of the trip (e.g., 1, 2).'),
-  theme: z.string().optional().describe('An optional theme for the day (e.g., "Beach Exploration", "Historical Tour").'),
-  activities: z.array(ItineraryActivitySchema).describe('List of activities for the day.'),
-  foodSuggestions: z.array(z.string()).optional().describe('Recommendations for food or restaurants for the day.'),
+  day: z.number().describe('Day number.'),
+  theme: z.string().optional().describe('Theme for the day.'),
+  activities: z.array(ItineraryActivitySchema).describe('Activities for the day.'),
+  foodSuggestions: z.array(z.string()).optional().describe('Food suggestions.'),
 });
 
 const TravelPlanOutputSchema = z.object({
-  destination: z.string().describe('The identified travel destination.'),
-  numberOfDays: z.number().describe('Total number of days for the trip.'),
-  budget: z.number().optional().describe('The identified budget for the trip in USD.'),
-  interests: z.array(z.string()).optional().describe('Identified interests for the trip (e.g., "beaches", "nightlife", "food").'),
-  transportMode: z.string().optional().describe('Identified mode of transport (e.g., "flight", "train", "car", "bike").'),
-  dayWiseItinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the travel plan.'),
-  totalEstimatedCost: z.number().optional().describe('The total estimated cost for the entire trip in USD.'),
-  currency: z.string().default('USD').describe('The currency of the estimated costs.'),
+  destination: z.string().describe('The destination.'),
+  numberOfDays: z.number().describe('Number of days.'),
+  budget: z.number().optional().describe('Budget in INR.'),
+  interests: z.array(z.string()).optional().describe('Interests.'),
+  transportMode: z.string().optional().describe('Transport mode.'),
+  dayWiseItinerary: z.array(ItineraryDaySchema).describe('Day-wise itinerary.'),
+  totalEstimatedCost: z.number().optional().describe('Total estimated cost in INR.'),
+  currency: z.string().default('INR').describe('The currency of the estimated costs (INR).'),
 });
 
 const VoiceTravelPlannerOutputSchema = z.object({
-  finalItinerary: z.string().describe('The complete generated travel plan, translated to the output language.'),
-  rawItineraryObject: TravelPlanOutputSchema.describe('The structured travel plan object before final translation.'),
+  finalItinerary: z.string().describe('Formatted itinerary in the output language.'),
+  rawItineraryObject: TravelPlanOutputSchema.describe('Structured itinerary object.'),
 });
 export type VoiceTravelPlannerOutput = z.infer<typeof VoiceTravelPlannerOutputSchema>;
 
-// Helper for translation
 async function translateText(text: string, sourceLang: string, targetLang: string): Promise<string> {
-  if (sourceLang === targetLang) {
-    return text;
-  }
+  if (sourceLang === targetLang) return text;
   const { text: translatedText } = await ai.generate({
     model: 'googleai/gemini-2.5-flash',
-    prompt: `Translate the following text from ${sourceLang} to ${targetLang}. Only return the translated text and nothing else.`,
-    config: {
-      temperature: 0.1,
-    },
+    prompt: `Translate from ${sourceLang} to ${targetLang}. Return ONLY translated text: "${text}"`,
+    config: { temperature: 0.1 },
   });
   return translatedText || '';
 }
 
-// Define the main prompt for itinerary generation
 const itineraryGeneratorPrompt = ai.definePrompt({
   name: 'itineraryGeneratorPrompt',
   input: { schema: z.object({ englishUserRequest: z.string() }) },
   output: { schema: TravelPlanOutputSchema },
-  prompt: `You are an expert travel agent. Based on the following user request, generate a detailed day-wise travel itinerary.
-  Extract the destination, number of days, budget, interests, and transport mode from the request.
-  Provide estimated costs for activities in USD. Ensure the plan stays within the specified budget if provided.
-  If no transport mode is specified, suggest a suitable one.
-  If no budget is specified, provide a reasonable estimate.
-  Make sure the output is a valid JSON that strictly adheres to the provided schema. Do not include any explanatory text before or after the JSON.
-
+  prompt: `You are an expert travel agent. Based on the request, generate an itinerary.
+  IMPORTANT: All costs must be estimated in Indian Rupees (INR).
+  Extract destination, days, budget (convert to INR if necessary), interests, and transport.
+  
   User Request: "{{englishUserRequest}}"`,
 });
 
 export async function voiceTravelPlanner(input: VoiceTravelPlannerInput): Promise<VoiceTravelPlannerOutput> {
-  // 1. Translate user request to English
   const englishRequest = await translateText(input.userRequestText, input.inputLanguage, 'en');
+  
+  const { output } = await itineraryGeneratorPrompt({ englishUserRequest: englishRequest });
+  if (!output) throw new Error('Failed to generate itinerary.');
 
-  // 2. Generate Itinerary using the prompt
-  let rawItineraryObject: z.infer<typeof TravelPlanOutputSchema>;
-  try {
-    const { output } = await itineraryGeneratorPrompt({
-      englishUserRequest: englishRequest,
-    });
-    if (!output) {
-      throw new Error('Failed to generate itinerary: no output from prompt.');
+  let englishFullText = `Plan for ${output.destination}:\n`;
+  englishFullText += `Duration: ${output.numberOfDays} days\nBudget: ₹${output.budget || 'N/A'}\n\n`;
+
+  for (const day of output.dayWiseItinerary) {
+    englishFullText += `Day ${day.day}: ${day.theme || ''}\n`;
+    for (const act of day.activities) {
+      englishFullText += `- ${act.time}: ${act.description} (₹${act.estimatedCost || 0})\n`;
     }
-    rawItineraryObject = output;
-  } catch (error) {
-    console.error('Error generating itinerary:', error);
-    throw new Error('Could not generate a travel plan. Please try again with a more specific request.');
+    englishFullText += '\n';
   }
 
-  // 3. Format the structured itinerary into a human-readable string in English for final translation
-  let fullItineraryInEnglish = `Here is your detailed travel plan for ${rawItineraryObject.destination}:\n\n`;
-  fullItineraryInEnglish += `Duration: ${rawItineraryObject.numberOfDays} days\n`;
-  if (rawItineraryObject.budget) {
-    fullItineraryInEnglish += `Budget: ${rawItineraryObject.budget} ${rawItineraryObject.currency}\n`;
-  }
-  if (rawItineraryObject.interests && rawItineraryObject.interests.length > 0) {
-    fullItineraryInEnglish += `Interests: ${rawItineraryObject.interests.join(', ')}\n`;
-  }
-  if (rawItineraryObject.transportMode) {
-    fullItineraryInEnglish += `Transport: ${rawItineraryObject.transportMode}\n`;
-  }
-  if (rawItineraryObject.totalEstimatedCost) {
-    fullItineraryInEnglish += `Total Estimated Cost: ${rawItineraryObject.totalEstimatedCost} ${rawItineraryObject.currency}\n\n`;
-  } else {
-    fullItineraryInEnglish += `Total Estimated Cost: Not available\n\n`;
-  }
+  const finalItinerary = await translateText(englishFullText, 'en', input.outputLanguage);
 
-
-  for (const dayPlan of rawItineraryObject.dayWiseItinerary) {
-    fullItineraryInEnglish += `Day ${dayPlan.day}${dayPlan.theme ? ` (${dayPlan.theme})` : ''}:\n`;
-    for (const activity of dayPlan.activities) {
-      fullItineraryInEnglish += `  - ${activity.time}: ${activity.description}`;
-      if (activity.estimatedCost) {
-        fullItineraryInEnglish += ` (Est. Cost: ${activity.estimatedCost} ${rawItineraryObject.currency})`;
-      }
-      if (activity.notes) {
-        fullItineraryInEnglish += ` (Notes: ${activity.notes})`;
-      }
-      fullItineraryInEnglish += `\n`;
-    }
-    if (dayPlan.foodSuggestions && dayPlan.foodSuggestions.length > 0) {
-      fullItineraryInEnglish += `  Food Suggestions: ${dayPlan.foodSuggestions.join(', ')}\n`;
-    }
-    fullItineraryInEnglish += '\n';
-  }
-
-  // 4. Translate the formatted itinerary back to the desired output language
-  const finalItinerary = await translateText(fullItineraryInEnglish, 'en', input.outputLanguage);
-
-  return {
-    finalItinerary: finalItinerary,
-    rawItineraryObject: rawItineraryObject,
-  };
+  return { finalItinerary, rawItineraryObject: output };
 }
 
-// Define the Genkit flow which wraps the main function
 const voiceTravelPlannerFlow = ai.defineFlow(
   {
     name: 'voiceTravelPlannerFlow',
     inputSchema: VoiceTravelPlannerInputSchema,
     outputSchema: VoiceTravelPlannerOutputSchema,
   },
-  async (input) => {
-    return voiceTravelPlanner(input);
-  }
+  async (input) => voiceTravelPlanner(input)
 );

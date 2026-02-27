@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -9,7 +8,7 @@ import {
   Calendar, 
   MapPin, 
   Users, 
-  DollarSign, 
+  Banknote, 
   CloudSun, 
   ArrowRight,
   Plane,
@@ -82,11 +81,11 @@ export default function DashboardPage() {
         <Card className="glass-morphism">
           <CardContent className="p-6 flex items-center gap-4">
             <div className="p-3 bg-accent/20 rounded-xl">
-              <DollarSign className="h-6 w-6 text-accent" />
+              <Banknote className="h-6 w-6 text-accent" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Budget</p>
-              <p className="font-bold">${trip.meta?.budget}</p>
+              <p className="font-bold">₹{trip.meta?.budget?.toLocaleString()}</p>
             </div>
           </CardContent>
         </Card>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -12,7 +11,7 @@ import {
   Clock,
   CircleCheck,
   Calendar,
-  DollarSign
+  Banknote
 } from 'lucide-react';
 
 export default function ItineraryPage() {
@@ -37,12 +36,10 @@ export default function ItineraryPage() {
       <div className="space-y-8 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-primary before:via-accent before:to-transparent">
         {trip.itinerary?.map((day: any, dayIdx: number) => (
           <div key={dayIdx} className="relative flex items-start justify-between md:justify-normal md:odd:flex-row-reverse group">
-            {/* Dot */}
             <div className="flex items-center justify-center w-10 h-10 rounded-full border border-primary bg-background text-primary shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 absolute left-0 md:left-1/2 -translate-x-1/2 md:-translate-x-1/2">
               <span className="font-bold text-xs">{day.day}</span>
             </div>
 
-            {/* Card Content */}
             <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] ml-12 md:ml-0 p-4 md:p-6 rounded-2xl border border-white/10 glass-morphism shadow-xl transition-all duration-300 hover:border-accent/30">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
                 <div>
@@ -91,9 +88,9 @@ export default function ItineraryPage() {
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold uppercase tracking-wider text-accent mb-3 flex items-center gap-2">
-                      <DollarSign className="h-4 w-4" /> Estimated Cost
+                      <Banknote className="h-4 w-4" /> Estimated Cost
                     </h4>
-                    <p className="text-lg font-bold">${day.estimatedDayCost || '150'}</p>
+                    <p className="text-lg font-bold">₹{day.estimatedDayCost?.toLocaleString() || '4,500'}</p>
                     <p className="text-xs text-muted-foreground">Includes transport & meals</p>
                   </div>
                 </div>

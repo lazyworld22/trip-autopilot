@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -39,19 +38,16 @@ export default function BookingsPage() {
     setIsBookingAll(true);
     setProgress(0);
 
-    // Step 1: Flight
     setFlightStatus('booking');
     await new Promise(r => setTimeout(r, 1500));
     setFlightStatus('confirmed');
     setProgress(33);
 
-    // Step 2: Hotel
     setHotelStatus('booking');
     await new Promise(r => setTimeout(r, 2000));
     setHotelStatus('confirmed');
     setProgress(66);
 
-    // Step 3: Transport/Car
     setCarStatus('booking');
     await new Promise(r => setTimeout(r, 1200));
     setCarStatus('confirmed');
@@ -91,7 +87,6 @@ export default function BookingsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6">
-        {/* Flight Booking */}
         <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${flightStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row justify-between gap-6">
@@ -101,12 +96,12 @@ export default function BookingsPage() {
                 </div>
                 <div>
                   <h3 className="text-xl font-headline font-bold">Round Trip Flight</h3>
-                  <p className="text-sm text-muted-foreground">To {trip.meta?.destination} • Airline: AI Airways</p>
+                  <p className="text-sm text-muted-foreground">To {trip.meta?.destination} • Airline: Air India AI</p>
                 </div>
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <p className="font-bold text-xl">$450</p>
+                  <p className="font-bold text-xl">₹35,000</p>
                   <p className="text-xs text-muted-foreground">Non-refundable</p>
                 </div>
                 <div className="w-32 flex justify-end">
@@ -116,26 +111,9 @@ export default function BookingsPage() {
                 </div>
               </div>
             </div>
-            {flightStatus === 'confirmed' && (
-              <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-4">
-                <div className="flex items-center gap-4">
-                   <div className="text-center">
-                      <p className="text-[10px] text-muted-foreground uppercase">From</p>
-                      <p className="font-bold">LHR</p>
-                   </div>
-                   <ArrowRight className="h-4 w-4 text-accent" />
-                   <div className="text-center">
-                      <p className="text-[10px] text-muted-foreground uppercase">To</p>
-                      <p className="font-bold">{trip.meta?.destination.slice(0, 3).toUpperCase()}</p>
-                   </div>
-                </div>
-                <Badge variant="secondary" className="bg-primary/20 text-primary">Ref: #TX-94021</Badge>
-              </div>
-            )}
           </CardContent>
         </Card>
 
-        {/* Hotel Booking */}
         <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${hotelStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row justify-between gap-6">
@@ -150,7 +128,7 @@ export default function BookingsPage() {
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <p className="font-bold text-xl">$820</p>
+                  <p className="font-bold text-xl">₹65,000</p>
                   <p className="text-xs text-muted-foreground">Breakfast Included</p>
                 </div>
                 <div className="w-32 flex justify-end">
@@ -160,29 +138,9 @@ export default function BookingsPage() {
                 </div>
               </div>
             </div>
-            {hotelStatus === 'confirmed' && (
-              <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-                 <div>
-                    <p className="text-[10px] text-muted-foreground uppercase">Check In</p>
-                    <p className="text-sm font-medium">{trip.meta?.startDate}</p>
-                 </div>
-                 <div>
-                    <p className="text-[10px] text-muted-foreground uppercase">Room Type</p>
-                    <p className="text-sm font-medium">Deluxe King</p>
-                 </div>
-                 <div>
-                    <p className="text-[10px] text-muted-foreground uppercase">Confirmation</p>
-                    <p className="text-sm font-medium text-accent">HT-88219</p>
-                 </div>
-                 <div className="flex justify-end items-center">
-                    <img src="https://picsum.photos/seed/qr/100/100" className="h-10 w-10 rounded opacity-80" />
-                 </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 
-        {/* Car Rental Booking */}
         <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${carStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row justify-between gap-6">
@@ -197,7 +155,7 @@ export default function BookingsPage() {
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right">
-                  <p className="font-bold text-xl">$150</p>
+                  <p className="font-bold text-xl">₹12,500</p>
                   <p className="text-xs text-muted-foreground">Unlimited Mileage</p>
                 </div>
                 <div className="w-32 flex justify-end">
@@ -210,21 +168,6 @@ export default function BookingsPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="glass-morphism border-accent/20">
-        <CardContent className="p-8 flex flex-col items-center text-center space-y-4">
-           <div className="p-4 bg-accent/20 rounded-full">
-              <ShieldCheck className="h-10 w-10 text-accent" />
-           </div>
-           <h2 className="text-2xl font-headline font-bold">Trip Guaranteed by AI</h2>
-           <p className="text-muted-foreground max-w-lg">
-             All bookings are managed by your personal agent cluster. We've optimized for the best cancellation policies and highest ratings.
-           </p>
-           <Button variant="outline" className="border-accent text-accent hover:bg-accent/10 rounded-full px-8">
-             Manage Reservation Policies
-           </Button>
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -15,11 +15,12 @@ import { addDays, format } from 'date-fns';
 const ItineraryGeneratorInputSchema = z.object({
   destination: z.string().describe('The travel destination.'),
   numberOfDays: z.number().int().min(1).describe('The duration of the trip in days.'),
-  budget: z.number().min(0).describe('The total budget for the trip.'),
+  budget: z.number().min(0).describe('The total budget for the trip in Indian Rupees (INR).'),
   numberOfPeople: z.number().int().min(1).describe('The number of people traveling.'),
   interests: z.array(z.string()).describe('A list of interests (e.g., food, adventure, nature, nightlife).'),
   transportMode: z.string().describe('The primary mode of transport (e.g., flight, train, car, bike).'),
   startDate: z.string().describe('The start date of the trip in YYYY-MM-DD format.'),
+  language: z.string().optional().default('en').describe('The language in which the itinerary should be generated.'),
 });
 export type ItineraryGeneratorInput = z.infer<typeof ItineraryGeneratorInputSchema>;
 
@@ -31,84 +32,57 @@ const ItineraryDaySchema = z.object({
   activities: z.array(z.string()).describe('A list of activities planned for the day.'),
   places: z.array(z.string()).describe('A list of recommended places to visit for the day.'),
   foodSuggestions: z.array(z.string()).describe('A list of food suggestions or restaurants for the day.'),
-  estimatedDayCost: z.number().describe('The estimated cost for this specific day.'),
+  estimatedDayCost: z.number().describe('The estimated cost for this specific day in Indian Rupees (INR).'),
 });
 
 const ItineraryGeneratorOutputSchema = z.object({
   itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
-  overallEstimatedCost: z.number().describe('The total estimated cost for the entire trip.'),
+  overallEstimatedCost: z.number().describe('The total estimated cost for the entire trip in Indian Rupees (INR).'),
   overallTravelPlan: z.string().describe('A summary of the overall travel plan and recommendations.'),
   recommendedPlaces: z.array(z.string()).describe('Additional recommended places not necessarily tied to a specific day.'),
 });
 export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
-// Helper function to simulate weather. In a real app, this would call an external API.
+// Helper function to simulate weather.
 function simulateWeatherForecast(date: Date, destination: string): string {
-  const month = date.getMonth(); // 0-11
-  const day = date.getDate(); // 1-31
-
-  // Basic simulation for demonstration purposes
+  const month = date.getMonth();
   if (destination.toLowerCase().includes('beach') || destination.toLowerCase().includes('coast')) {
-    if (month >= 5 && month <= 9) { // June to October
-      return `Sunny with a high of 30°C. Perfect for beaches!`;
-    } else if (month === 0 || month === 11) { // January, December
-      return `Mild with some clouds, around 18°C. Good for walks, but maybe too cool for swimming.`;
-    }
+    if (month >= 5 && month <= 9) return `Sunny with a high of 32°C. Perfect for beaches!`;
+    return `Mild with some clouds, around 24°C.`;
   }
-
-  if (month >= 5 && month <= 7) { // June, July, August (Summer)
-    return `Warm and sunny, high 28°C. Good for outdoor activities.`;
-  } else if (month >= 8 && month <= 10) { // September, October, November (Autumn)
-    return `Mild with a chance of rain, high 20°C. Bring a light jacket.`;
-  } else if (month >= 0 && month <= 2) { // January, February, March (Winter)
-    return `Cold, around 10°C, possibly some showers. Dress warmly.`;
-  } else { // April, May (Spring)
-    return `Pleasant, partly cloudy, high 22°C. Enjoy the blooming nature.`;
-  }
+  if (month >= 5 && month <= 7) return `Warm and sunny, high 35°C.`;
+  if (month >= 0 && month <= 2) return `Pleasant, around 18°C.`;
+  return `Pleasant, partly cloudy, high 26°C.`;
 }
 
 const prompt = ai.definePrompt({
   name: 'itineraryGeneratorPrompt',
   input: { schema: ItineraryGeneratorInputSchema.extend({
-    // Add processed weather information to the prompt input
     dailyWeatherForecasts: z.array(z.object({
-      date: z.string().describe('The date for the forecast in YYYY-MM-DD format.'),
-      forecast: z.string().describe('A short weather forecast string for the given date.')
-    })).describe('An array of daily weather forecasts for the trip duration.')
+      date: z.string(),
+      forecast: z.string()
+    }))
   })},
   output: { schema: ItineraryGeneratorOutputSchema },
-  prompt: `You are an expert, highly creative, and detailed travel planner. Your task is to create an amazing, day-wise trip itinerary based on user preferences and current weather conditions.
+  prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
-Here are the user's preferences:
+IMPORTANT: All costs must be in Indian Rupees (INR).
+
+User Preferences:
 Destination: {{{destination}}}
-Number of Days: {{{numberOfDays}}}
-Budget: {{{budget}}} (total for the trip)
-Number of People: {{{numberOfPeople}}}
+Days: {{{numberOfDays}}}
+Budget: ₹{{{budget}}}
+People: {{{numberOfPeople}}}
 Interests: {{#each interests}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
-Transport Mode: {{{transportMode}}}
+Transport: {{{transportMode}}}
 Start Date: {{{startDate}}}
 
-Current Weather Conditions for each day:
+Weather Forecasts:
 {{#each dailyWeatherForecasts}}
-- Date {{{this.date}}}: {{{this.forecast}}}
+- {{{this.date}}}: {{{this.forecast}}}
 {{/each}}
 
-Given this information, generate a comprehensive, day-wise itinerary. For each day, include:
-- A sequential day number.
-- The specific date.
-- A summary of the weather forecast for that day.
-- A list of engaging activities tailored to interests and weather.
-- Recommended places to visit.
-- Specific food suggestions or restaurants.
-- An estimated cost for that day, ensuring the total trip cost stays within the overall budget.
-
-Finally, provide:
-- The overall estimated cost for the entire trip.
-- A concise summary of the overall travel plan and any general recommendations.
-- A separate list of highly recommended places that might not be on the daily itinerary but are worth considering.
-
-Ensure the itinerary is creative, practical, and optimized for the given constraints (destination, budget, interests, number of people, and transport mode). If bad weather is forecast, adjust activities to be suitable (e.g., indoor activities instead of outdoor beach visits). Be mindful of the budget and distribute costs appropriately across days. The output must be in the specified JSON format.
-`,
+Generate a detailed itinerary including daily costs in ₹, food suggestions, and activities. Ensure the total cost stays within the ₹{{{budget}}} limit.`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(
@@ -128,18 +102,11 @@ const itineraryGeneratorFlow = ai.defineFlow(
       dailyWeatherForecasts.push({ date: formattedDate, forecast });
     }
 
-    // Combine original input with the generated weather forecasts for the prompt
-    const promptInput = {
-      ...input,
-      dailyWeatherForecasts,
-    };
-
-    const { output } = await prompt(promptInput);
+    const { output } = await prompt({ ...input, dailyWeatherForecasts });
     return output!;
   }
 );
 
-// Exported wrapper function
 export async function generateItinerary(input: ItineraryGeneratorInput): Promise<ItineraryGeneratorOutput> {
   return itineraryGeneratorFlow(input);
 }
