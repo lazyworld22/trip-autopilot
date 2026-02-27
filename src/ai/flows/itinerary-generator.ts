@@ -26,6 +26,7 @@ export type ItineraryGeneratorInput = z.infer<typeof ItineraryGeneratorInputSche
 const ItineraryDaySchema = z.object({
   day: z.number().int().min(1).describe('The sequential day number of the trip.'),
   date: z.string().describe('The date for this day of the plan in YYYY-MM-DD format.'),
+  theme: z.string().describe('A short, catchy theme for this day (e.g., "Coastal Escape", "Historical Wonders").'),
   weatherForecast: z.string().describe('A short weather forecast for this day.'),
   activities: z.array(z.string()).describe('A list of activities planned for the day.'),
   foodSuggestions: z.array(z.string()).describe('A list of food suggestions or restaurants for the day.'),
