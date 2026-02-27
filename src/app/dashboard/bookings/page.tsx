@@ -1,23 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { 
   Loader2, 
   CheckCircle2, 
   Plane, 
   Hotel, 
-  Calendar, 
   Car, 
-  ShieldCheck,
   Zap,
-  ArrowRight
+  XCircle
 } from 'lucide-react';
 
-type BookingStatus = 'idle' | 'booking' | 'confirmed';
+type BookingStatus = 'idle' | 'booking' | 'confirmed' | 'skipped';
 
 export default function BookingsPage() {
   const [trip, setTrip] = useState<any>(null);
@@ -26,6 +26,9 @@ export default function BookingsPage() {
   const [carStatus, setCarStatus] = useState<BookingStatus>('idle');
   const [isBookingAll, setIsBookingAll] = useState(false);
   const [progress, setProgress] = useState(0);
+  
+  // Track which segments are selected for auto-booking
+  const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set(['flight', 'hotel', 'car']));
 
   useEffect(() => {
     const data = localStorage.getItem('currentTrip');
@@ -34,24 +37,72 @@ export default function BookingsPage() {
     }
   }, []);
 
+  // Calculate market-realistic prices based on trip metadata
+  const prices = useMemo(() => {
+    if (!trip) return { flight: 0, hotel: 0, car: 0 };
+    
+    const days = trip.meta?.numberOfDays || 1;
+    const people = trip.meta?.numberOfPeople || 1;
+    
+    // Simulated market logic
+    const flightBase = 8000 + (Math.random() * 15000); 
+    const hotelRate = 4500 + (Math.random() * 8000);
+    const carRate = 1800 + (Math.random() * 3000);
+
+    return {
+      flight: Math.round(flightBase * people),
+      hotel: Math.round(hotelRate * days),
+      car: Math.round(carRate * days)
+    };
+  }, [trip]);
+
+  const toggleSegment = (id: string) => {
+    const next = new Set(selectedSegments);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    setSelectedSegments(next);
+  };
+
   const handleAutoBook = async () => {
     setIsBookingAll(true);
     setProgress(0);
 
-    setFlightStatus('booking');
-    await new Promise(r => setTimeout(r, 1500));
-    setFlightStatus('confirmed');
-    setProgress(33);
+    const segments = [
+      { id: 'flight', status: flightStatus, setStatus: setFlightStatus },
+      { id: 'hotel', status: hotelStatus, setStatus: setHotelStatus },
+      { id: 'car', status: carStatus, setStatus: setCarStatus },
+    ];
 
-    setHotelStatus('booking');
-    await new Promise(r => setTimeout(r, 2000));
-    setHotelStatus('confirmed');
-    setProgress(66);
+    // Filter to segments that are selected and not already confirmed
+    const targetSegments = segments.filter(s => selectedSegments.has(s.id) && s.status !== 'confirmed');
+    
+    if (targetSegments.length === 0) {
+      setIsBookingAll(false);
+      setProgress(100);
+      return;
+    }
 
-    setCarStatus('booking');
-    await new Promise(r => setTimeout(r, 1200));
-    setCarStatus('confirmed');
-    setProgress(100);
+    const step = 100 / targetSegments.length;
+    let currentProgress = 0;
+
+    for (const segment of targetSegments) {
+      segment.setStatus('booking');
+      // Simulate network latency/agent work
+      await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
+      segment.setStatus('confirmed');
+      currentProgress += step;
+      setProgress(Math.min(Math.round(currentProgress), 100));
+    }
+
+    // Set unselected ones to 'skipped' if they weren't already idle/confirmed
+    segments.forEach(s => {
+      if (!selectedSegments.has(s.id) && s.status === 'idle') {
+        s.setStatus('skipped');
+      }
+    });
 
     setIsBookingAll(false);
   };
@@ -63,19 +114,25 @@ export default function BookingsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-headline font-bold">Booking Agent</h1>
-          <p className="text-muted-foreground">Simulate your trip reservations with agentic AI.</p>
+          <p className="text-muted-foreground">Select segments and let our AI agents secure your reservations at market rates.</p>
         </div>
-        {!isBookingAll && flightStatus !== 'confirmed' && (
-          <Button onClick={handleAutoBook} size="lg" className="bg-accent text-accent-foreground hover:bg-accent/80 rounded-full px-8 h-12 text-lg shadow-xl shadow-accent/20">
-            <Zap className="mr-2 h-5 w-5" /> Auto Book All
+        {!isBookingAll && (
+          <Button 
+            onClick={handleAutoBook} 
+            size="lg" 
+            disabled={selectedSegments.size === 0}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-8 h-12 text-lg shadow-xl shadow-primary/20"
+          >
+            <Zap className="mr-2 h-5 w-5" /> 
+            {progress === 100 ? "Re-Run Selected" : "Auto Book Selected"}
           </Button>
         )}
       </div>
 
       {isBookingAll && (
-        <Card className="glass-morphism border-accent/30 bg-accent/5 animate-pulse">
+        <Card className="glass-morphism border-primary/30 bg-primary/5 animate-pulse">
           <CardContent className="p-6 space-y-4">
-            <div className="flex justify-between items-center text-accent">
+            <div className="flex justify-between items-center text-primary">
                <span className="font-headline font-bold flex items-center gap-2">
                  <Loader2 className="h-5 w-5 animate-spin" /> Agents working on your bookings...
                </span>
@@ -87,87 +144,124 @@ export default function BookingsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6">
-        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${flightStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
+        {/* Flight Card */}
+        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${flightStatus === 'confirmed' ? 'border-green-500/50' : selectedSegments.has('flight') ? '' : 'opacity-60'}`}>
           <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row justify-between gap-6">
-              <div className="flex gap-4">
-                <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${flightStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
+            <div className="flex flex-col sm:flex-row justify-between gap-6 items-center">
+              <div className="flex gap-4 items-center w-full sm:w-auto">
+                <Checkbox 
+                  id="check-flight" 
+                  checked={selectedSegments.has('flight')} 
+                  onCheckedChange={() => toggleSegment('flight')}
+                  disabled={isBookingAll || flightStatus === 'confirmed'}
+                />
+                <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${flightStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
                   <Plane className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-headline font-bold">Round Trip Flight</h3>
-                  <p className="text-sm text-muted-foreground">To {trip.meta?.destination} • Airline: Air India AI</p>
+                  <Label htmlFor="check-flight" className="text-xl font-headline font-bold cursor-pointer">Round Trip Flight</Label>
+                  <p className="text-sm text-muted-foreground">To {trip.meta?.destination} • Market Rate Estimate</p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
-                  <p className="font-bold text-xl">₹35,000</p>
-                  <p className="text-xs text-muted-foreground">Non-refundable</p>
+                  <p className="font-bold text-xl">₹{prices.flight.toLocaleString()}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Estimated Total</p>
                 </div>
                 <div className="w-32 flex justify-end">
-                   {flightStatus === 'idle' && <Badge variant="outline">Not Booked</Badge>}
+                   {flightStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
                    {flightStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
                    {flightStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
+                   {flightStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${hotelStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
+        {/* Hotel Card */}
+        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${hotelStatus === 'confirmed' ? 'border-green-500/50' : selectedSegments.has('hotel') ? '' : 'opacity-60'}`}>
           <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row justify-between gap-6">
-              <div className="flex gap-4">
-                <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${hotelStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
+            <div className="flex flex-col sm:flex-row justify-between gap-6 items-center">
+              <div className="flex gap-4 items-center w-full sm:w-auto">
+                <Checkbox 
+                  id="check-hotel" 
+                  checked={selectedSegments.has('hotel')} 
+                  onCheckedChange={() => toggleSegment('hotel')}
+                  disabled={isBookingAll || hotelStatus === 'confirmed'}
+                />
+                <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${hotelStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
                   <Hotel className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-headline font-bold">Luxury Boutique Stay</h3>
-                  <p className="text-sm text-muted-foreground">City Center • {trip.meta?.numberOfDays} Nights</p>
+                  <Label htmlFor="check-hotel" className="text-xl font-headline font-bold cursor-pointer">Premium Accommodation</Label>
+                  <p className="text-sm text-muted-foreground">{trip.meta?.numberOfDays} Nights in {trip.meta?.destination}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
-                  <p className="font-bold text-xl">₹65,000</p>
-                  <p className="text-xs text-muted-foreground">Breakfast Included</p>
+                  <p className="font-bold text-xl">₹{prices.hotel.toLocaleString()}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Market Rate</p>
                 </div>
                 <div className="w-32 flex justify-end">
-                   {hotelStatus === 'idle' && <Badge variant="outline">Not Booked</Badge>}
+                   {hotelStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
                    {hotelStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
                    {hotelStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
+                   {hotelStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${carStatus === 'confirmed' ? 'border-green-500/50' : ''}`}>
+        {/* Car Card */}
+        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${carStatus === 'confirmed' ? 'border-green-500/50' : selectedSegments.has('car') ? '' : 'opacity-60'}`}>
           <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row justify-between gap-6">
-              <div className="flex gap-4">
-                <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${carStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
+            <div className="flex flex-col sm:flex-row justify-between gap-6 items-center">
+              <div className="flex gap-4 items-center w-full sm:w-auto">
+                <Checkbox 
+                  id="check-car" 
+                  checked={selectedSegments.has('car')} 
+                  onCheckedChange={() => toggleSegment('car')}
+                  disabled={isBookingAll || carStatus === 'confirmed'}
+                />
+                <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${carStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
                   <Car className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-headline font-bold">Premium Car Rental</h3>
-                  <p className="text-sm text-muted-foreground">Self-drive • Airport Pickup</p>
+                  <Label htmlFor="check-car" className="text-xl font-headline font-bold cursor-pointer">Rental Vehicle</Label>
+                  <p className="text-sm text-muted-foreground">Self-drive • Full duration of trip</p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
-                  <p className="font-bold text-xl">₹12,500</p>
-                  <p className="text-xs text-muted-foreground">Unlimited Mileage</p>
+                  <p className="font-bold text-xl">₹{prices.car.toLocaleString()}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Local Avg Rate</p>
                 </div>
                 <div className="w-32 flex justify-end">
-                   {carStatus === 'idle' && <Badge variant="outline">Not Booked</Badge>}
+                   {carStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
                    {carStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
                    {carStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
+                   {carStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <Card className="glass-morphism border-primary/20 bg-primary/5">
+        <CardContent className="p-6 flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="flex items-center gap-3">
+            <Zap className="h-5 w-5 text-primary" />
+            <p className="text-sm font-medium">Auto-booking allows you to confirm multiple travel segments simultaneously using our AI agents.</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Agent Volume</p>
+            <p className="text-2xl font-headline font-bold text-primary">₹{(prices.flight + prices.hotel + prices.car).toLocaleString()}</p>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
