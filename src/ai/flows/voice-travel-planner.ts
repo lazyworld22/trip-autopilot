@@ -33,8 +33,9 @@ const TravelPlanOutputSchema = z.object({
   destination: z.string().describe('The destination.'),
   numberOfDays: z.number().describe('Number of days.'),
   budget: z.number().optional().describe('Budget in INR.'),
+  numberOfPeople: z.number().optional().default(1).describe('Number of people.'),
   interests: z.array(z.string()).optional().describe('Interests.'),
-  transportMode: z.string().optional().describe('Transport mode.'),
+  transportMode: z.string().optional().describe('Transport mode (flight, train, car, bike).'),
   dayWiseItinerary: z.array(ItineraryDaySchema).describe('Day-wise itinerary.'),
   totalEstimatedCost: z.number().optional().describe('Total estimated cost in INR.'),
   currency: z.string().default('INR').describe('The currency of the estimated costs (INR).'),
@@ -60,9 +61,12 @@ const itineraryGeneratorPrompt = ai.definePrompt({
   name: 'itineraryGeneratorPrompt',
   input: { schema: z.object({ englishUserRequest: z.string() }) },
   output: { schema: TravelPlanOutputSchema },
-  prompt: `You are an expert travel agent. Based on the request, generate an itinerary.
+  prompt: `You are an expert travel agent. Based on the request, generate an optimized travel plan.
   IMPORTANT: All costs must be estimated in Indian Rupees (INR).
-  Extract destination, days, budget (convert to INR if necessary), interests, and transport.
+  Extract destination, days, budget (convert to INR if necessary), number of people, interests, and transport mode.
+  
+  If the user request is vague, provide reasonable estimates based on popular travel patterns in India.
+  Ensure the total cost stays within the provided budget.
   
   User Request: "{{englishUserRequest}}"`,
 });

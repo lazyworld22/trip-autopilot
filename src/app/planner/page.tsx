@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Mic, Send, Sparkles, Loader2, Plane, Train, Car, Bike, Languages } from 'lucide-react';
+import { Mic, Send, Sparkles, Loader2, Plane, Train, Car, Bike, Languages, Tags } from 'lucide-react';
 import { generateItinerary } from '@/ai/flows/itinerary-generator';
 import { voiceTravelPlanner } from '@/ai/flows/voice-travel-planner';
 
@@ -32,7 +32,7 @@ export default function PlannerPage() {
     numberOfDays: 3,
     budget: 50000,
     numberOfPeople: 1,
-    interests: ['sightseeing'],
+    interests: 'sightseeing, food, nature',
     transportMode: 'flight',
     startDate: new Date().toISOString().split('T')[0],
     language: 'en'
@@ -42,7 +42,12 @@ export default function PlannerPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const result = await generateItinerary({ ...formData, language: selectedLang });
+      const interestsArray = formData.interests.split(',').map(i => i.trim()).filter(i => i !== '');
+      const result = await generateItinerary({ 
+        ...formData, 
+        interests: interestsArray,
+        language: selectedLang 
+      });
       localStorage.setItem('currentTrip', JSON.stringify({ ...result, meta: formData }));
       router.push('/dashboard');
     } catch (error) {
@@ -75,7 +80,8 @@ export default function PlannerPage() {
           destination: result.rawItineraryObject.destination,
           numberOfDays: result.rawItineraryObject.numberOfDays,
           budget: result.rawItineraryObject.budget,
-          transportMode: result.rawItineraryObject.transportMode,
+          transportMode: result.rawItineraryObject.transportMode || 'flight',
+          numberOfPeople: result.rawItineraryObject.numberOfPeople || 1
         }
       }));
       router.push('/dashboard');
@@ -166,8 +172,11 @@ export default function PlannerPage() {
                   type="number" 
                   min="1" 
                   required 
-                  value={formData.numberOfDays}
-                  onChange={(e) => setFormData({...formData, numberOfDays: parseInt(e.target.value)})}
+                  value={formData.numberOfDays || ''}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setFormData({...formData, numberOfDays: isNaN(val) ? 0 : val});
+                  }}
                   className="bg-background/50"
                 />
               </div>
@@ -178,8 +187,11 @@ export default function PlannerPage() {
                   type="number" 
                   min="0" 
                   required 
-                  value={formData.budget}
-                  onChange={(e) => setFormData({...formData, budget: parseInt(e.target.value)})}
+                  value={formData.budget || ''}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setFormData({...formData, budget: isNaN(val) ? 0 : val});
+                  }}
                   className="bg-background/50"
                 />
               </div>
@@ -190,8 +202,11 @@ export default function PlannerPage() {
                   type="number" 
                   min="1" 
                   required 
-                  value={formData.numberOfPeople}
-                  onChange={(e) => setFormData({...formData, numberOfPeople: parseInt(e.target.value)})}
+                  value={formData.numberOfPeople || ''}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setFormData({...formData, numberOfPeople: isNaN(val) ? 0 : val});
+                  }}
                   className="bg-background/50"
                 />
               </div>
@@ -211,6 +226,18 @@ export default function PlannerPage() {
                     <SelectItem value="bike"><div className="flex items-center gap-2"><Bike className="h-4 w-4" /> Bike</div></SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="md:col-span-2 space-y-2">
+                <Label htmlFor="interests" className="flex items-center gap-2">
+                  <Tags className="h-4 w-4" /> Interests (comma separated)
+                </Label>
+                <Input 
+                  id="interests" 
+                  placeholder="e.g. food, adventure, nature, history" 
+                  value={formData.interests}
+                  onChange={(e) => setFormData({...formData, interests: e.target.value})}
+                  className="bg-background/50"
+                />
               </div>
               <div className="md:col-span-2">
                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 text-lg rounded-xl" disabled={loading}>

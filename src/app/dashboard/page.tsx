@@ -13,7 +13,10 @@ import {
   ArrowRight,
   Plane,
   Hotel,
-  Activity
+  Activity,
+  Train,
+  Car,
+  Bike
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -47,6 +50,24 @@ export default function DashboardPage() {
       </div>
     );
   }
+
+  const getTransportIcon = (mode: string) => {
+    switch (mode?.toLowerCase()) {
+      case 'train': return <Train className="h-6 w-6 text-accent" />;
+      case 'car': return <Car className="h-6 w-6 text-accent" />;
+      case 'bike': return <Bike className="h-6 w-6 text-accent" />;
+      default: return <Plane className="h-6 w-6 text-accent" />;
+    }
+  };
+
+  const getTransportLabel = (mode: string) => {
+    switch (mode?.toLowerCase()) {
+      case 'train': return 'Train';
+      case 'car': return 'Car/Road Trip';
+      case 'bike': return 'Bike';
+      default: return 'Flight';
+    }
+  };
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -103,11 +124,11 @@ export default function DashboardPage() {
         <Card className="glass-morphism">
           <CardContent className="p-6 flex items-center gap-4">
             <div className="p-3 bg-accent/20 rounded-xl">
-              <Plane className="h-6 w-6 text-accent" />
+              {getTransportIcon(trip.meta?.transportMode)}
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Transport</p>
-              <p className="font-bold capitalize">{trip.meta?.transportMode}</p>
+              <p className="font-bold capitalize">{trip.meta?.transportMode || 'Flight'}</p>
             </div>
           </CardContent>
         </Card>
@@ -131,21 +152,21 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
                 <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Plane className="h-3 w-3" /> Flight Status
+                    {getTransportIcon(trip.meta?.transportMode)} {getTransportLabel(trip.meta?.transportMode)}
                   </span>
-                  <span className="font-bold text-green-400">Available</span>
+                  <span className="font-bold text-green-400">Optimized</span>
                 </div>
                 <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Hotel className="h-3 w-3" /> Hotels
                   </span>
-                  <span className="font-bold text-accent">Top Rated</span>
+                  <span className="font-bold text-accent">Budget Friendly</span>
                 </div>
                 <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Activity className="h-3 w-3" /> Activities
                   </span>
-                  <span className="font-bold">{trip.itinerary?.length * 3}+ Planned</span>
+                  <span className="font-bold">{trip.itinerary?.length ? trip.itinerary.length * 3 : 5}+ Planned</span>
                 </div>
               </div>
             </CardContent>

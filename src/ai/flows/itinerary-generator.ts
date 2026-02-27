@@ -67,6 +67,7 @@ const prompt = ai.definePrompt({
   prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
 IMPORTANT: All costs must be in Indian Rupees (INR).
+OPTIMIZATION: The plan must be highly optimized to provide the maximum value within the budget limit of ₹{{{budget}}}.
 
 User Preferences:
 Destination: {{{destination}}}
@@ -82,7 +83,9 @@ Weather Forecasts:
 - {{{this.date}}}: {{{this.forecast}}}
 {{/each}}
 
-Generate a detailed itinerary including daily costs in ₹, food suggestions, and activities. Ensure the total cost stays within the ₹{{{budget}}} limit.`,
+Generate a detailed itinerary including daily costs in ₹, food suggestions, and activities. 
+Ensure the total cost (overallEstimatedCost) stays strictly within the ₹{{{budget}}} limit.
+Ensure the transportation and activity suggestions are consistent with the selected mode: {{{transportMode}}}.`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(
