@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -14,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { auth } = useAuth() as any; // useAuth returns Auth instance
+  const auth = useAuth(); // useAuth returns the Auth instance directly
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   
@@ -33,27 +32,32 @@ export default function LoginPage() {
     e.preventDefault();
     if (!auth) return;
     setIsLoading(true);
-    try {
-      if (isSignUp) {
-        initiateEmailSignUp(auth, email, password);
-      } else {
-        initiateEmailSignIn(auth, email, password);
-      }
-      // Non-blocking, so we wait for the auth state change in useEffect
-    } catch (error: any) {
+
+    const authPromise = isSignUp 
+      ? initiateEmailSignUp(auth, email, password) 
+      : initiateEmailSignIn(auth, email, password);
+
+    authPromise.catch((error: any) => {
       toast({
         variant: "destructive",
         title: "Authentication Error",
         description: error.message,
       });
       setIsLoading(false);
-    }
+    });
   };
 
   const handleAnonymousLogin = () => {
     if (!auth) return;
     setIsLoading(true);
-    initiateAnonymousSignIn(auth);
+    initiateAnonymousSignIn(auth).catch((error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Authentication Error",
+        description: error.message,
+      });
+      setIsLoading(false);
+    });
   };
 
   if (isUserLoading) {
