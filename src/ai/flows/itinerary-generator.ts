@@ -15,7 +15,7 @@ import { addDays, format } from 'date-fns';
 const ItineraryGeneratorInputSchema = z.object({
   destination: z.string().describe('The travel destination.'),
   numberOfDays: z.number().int().min(1).describe('The duration of the trip in days.'),
-  budget: z.number().min(0).describe('The total budget for the trip in Indian Rupees (INR).'),
+  budget: z.number().min(0).describe('The total budget for the entire trip in Indian Rupees (INR).'),
   numberOfPeople: z.number().int().min(1).describe('The number of people traveling.'),
   interests: z.array(z.string()).describe('A list of interests (e.g., food, adventure, nature, nightlife).'),
   transportMode: z.string().describe('The primary mode of transport (e.g., flight, train, car, bike).'),
@@ -66,13 +66,13 @@ const prompt = ai.definePrompt({
   output: { schema: ItineraryGeneratorOutputSchema },
   prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
-IMPORTANT: All costs must be in Indian Rupees (INR).
-OPTIMIZATION: The plan must be highly optimized to provide the maximum value within the budget limit of ₹{{{budget}}}.
+STRICT BUDGET ENFORCEMENT: The total budget for the ENTIRE trip is ₹{{{budget}}} for {{{numberOfPeople}}} people. 
+The "overallEstimatedCost" MUST NOT EXCEED ₹{{{budget}}}. If the budget is low, suggest budget-friendly hostels, street food, and free activities.
 
 User Preferences:
 Destination: {{{destination}}}
 Days: {{{numberOfDays}}}
-Budget: ₹{{{budget}}}
+Budget: ₹{{{budget}}} (Total)
 People: {{{numberOfPeople}}}
 Interests: {{#each interests}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 Transport: {{{transportMode}}}
@@ -84,8 +84,8 @@ Weather Forecasts:
 {{/each}}
 
 Generate a detailed itinerary including daily costs in ₹, food suggestions, and activities. 
-Ensure the total cost (overallEstimatedCost) stays strictly within the ₹{{{budget}}} limit.
-Ensure the transportation and activity suggestions are consistent with the selected mode: {{{transportMode}}}.`,
+Ensure the total cost (overallEstimatedCost) is accurately calculated as the sum of all daily costs plus any fixed transport costs.
+Ensure the suggestions are consistent with the selected mode: {{{transportMode}}}.`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(
