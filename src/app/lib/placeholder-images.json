@@ -1,0 +1,35 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "hero-travel",
+      "description": "Scenic travel landscape",
+      "imageUrl": "https://picsum.photos/seed/travel-1/1200/600",
+      "imageHint": "travel landscape"
+    },
+    {
+      "id": "destination-beach",
+      "description": "Tropical beach destination",
+      "imageUrl": "https://picsum.photos/seed/beach-1/800/600",
+      "imageHint": "tropical beach"
+    },
+    {
+      "id": "destination-city",
+      "description": "Modern city skyline",
+      "imageUrl": "https://picsum.photos/seed/city-1/800/600",
+      "imageHint": "city skyline"
+    },
+    {
+      "id": "booking-hotel",
+      "description": "Luxury hotel room",
+      "imageUrl": "https://picsum.photos/seed/hotel-1/400/300",
+      "imageHint": "luxury hotel"
+    },
+    {
+      "id": "booking-flight",
+      "description": "Airplane wing above clouds",
+      "imageUrl": "https://picsum.photos/seed/flight-1/400/300",
+      "imageHint": "airplane wing"
+    }
+  ]
+}

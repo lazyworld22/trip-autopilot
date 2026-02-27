@@ -1,0 +1,280 @@
+
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Mic, Send, Sparkles, Loader2, Plane, Train, Car, Bike, Languages } from 'lucide-react';
+import { generateItinerary } from '@/ai/flows/itinerary-generator';
+import { voiceTravelPlanner } from '@/ai/flows/voice-travel-planner';
+
+const languages = [
+  { label: 'English', value: 'en' },
+  { label: 'Hindi', value: 'hi' },
+  { label: 'Telugu', value: 'te' },
+  { label: 'Tamil', value: 'ta' },
+  { label: 'Kannada', value: 'kn' },
+  { label: 'Bengali', value: 'bn' },
+];
+
+export default function PlannerPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [voiceQuery, setVoiceQuery] = useState('');
+  const [selectedLang, setSelectedLang] = useState('en');
+
+  const [formData, setFormData] = useState({
+    destination: '',
+    numberOfDays: 3,
+    budget: 5000,
+    numberOfPeople: 1,
+    interests: ['sightseeing'],
+    transportMode: 'flight',
+    startDate: new Date().toISOString().split('T')[0],
+  });
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const result = await generateItinerary(formData);
+      // In a real app we'd save this to a store/db. For demo, we'll pass via session storage or state.
+      localStorage.setItem('currentTrip', JSON.stringify({ ...result, meta: formData }));
+      router.push('/dashboard');
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVoiceSubmit = async () => {
+    if (!voiceQuery) return;
+    setLoading(true);
+    try {
+      const result = await voiceTravelPlanner({
+        userRequestText: voiceQuery,
+        inputLanguage: selectedLang,
+        outputLanguage: 'en',
+      });
+      // result contains the raw object which we can map to our UI
+      localStorage.setItem('currentTrip', JSON.stringify({
+        ...result.rawItineraryObject,
+        itinerary: result.rawItineraryObject.dayWiseItinerary.map(d => ({
+          day: d.day,
+          activities: d.activities.map(a => a.description),
+          foodSuggestions: d.foodSuggestions || [],
+          places: d.activities.map(a => a.description.split('at ')[1] || a.description),
+          estimatedDayCost: d.activities.reduce((sum, a) => sum + (a.estimatedCost || 0), 0)
+        })),
+        overallEstimatedCost: result.rawItineraryObject.totalEstimatedCost,
+        meta: {
+          destination: result.rawItineraryObject.destination,
+          numberOfDays: result.rawItineraryObject.numberOfDays,
+          budget: result.rawItineraryObject.budget,
+          transportMode: result.rawItineraryObject.transportMode,
+        }
+      }));
+      router.push('/dashboard');
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container max-w-4xl mx-auto py-12 px-4">
+      <div className="flex flex-col items-center mb-12 text-center">
+        <h1 className="text-4xl font-headline font-bold mb-4">Plan Your Adventure</h1>
+        <p className="text-muted-foreground text-lg max-w-xl">
+          Use our manual forms or simply speak your request to our AI agents.
+        </p>
+        
+        <div className="flex gap-2 mt-6 p-1 bg-secondary rounded-full">
+          <Button 
+            variant={!voiceMode ? "default" : "ghost"} 
+            className="rounded-full px-6"
+            onClick={() => setVoiceMode(false)}
+          >
+            Manual Form
+          </Button>
+          <Button 
+            variant={voiceMode ? "default" : "ghost"} 
+            className="rounded-full px-6"
+            onClick={() => setVoiceMode(true)}
+          >
+            Voice/Smart Input
+          </Button>
+        </div>
+      </div>
+
+      {!voiceMode ? (
+        <Card className="glass-morphism border-primary/20">
+          <CardHeader>
+            <CardTitle className="font-headline">Trip Details</CardTitle>
+            <CardDescription>Enter your preferences and our agents will build the perfect plan.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleManualSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="destination">Destination</Label>
+                <Input 
+                  id="destination" 
+                  placeholder="e.g. Paris, Tokyo, Bali" 
+                  required 
+                  value={formData.destination}
+                  onChange={(e) => setFormData({...formData, destination: e.target.value})}
+                  className="bg-background/50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="startDate">Start Date</Label>
+                <Input 
+                  id="startDate" 
+                  type="date" 
+                  required 
+                  value={formData.startDate}
+                  onChange={(e) => setFormData({...formData, startDate: e.target.value})}
+                  className="bg-background/50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="days">Number of Days</Label>
+                <Input 
+                  id="days" 
+                  type="number" 
+                  min="1" 
+                  required 
+                  value={formData.numberOfDays}
+                  onChange={(e) => setFormData({...formData, numberOfDays: parseInt(e.target.value)})}
+                  className="bg-background/50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="budget">Total Budget ($)</Label>
+                <Input 
+                  id="budget" 
+                  type="number" 
+                  min="0" 
+                  required 
+                  value={formData.budget}
+                  onChange={(e) => setFormData({...formData, budget: parseInt(e.target.value)})}
+                  className="bg-background/50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="people">Number of People</Label>
+                <Input 
+                  id="people" 
+                  type="number" 
+                  min="1" 
+                  required 
+                  value={formData.numberOfPeople}
+                  onChange={(e) => setFormData({...formData, numberOfPeople: parseInt(e.target.value)})}
+                  className="bg-background/50"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="transport">Transport Mode</Label>
+                <Select 
+                  value={formData.transportMode}
+                  onValueChange={(val) => setFormData({...formData, transportMode: val})}
+                >
+                  <SelectTrigger className="bg-background/50">
+                    <SelectValue placeholder="Select transport" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="flight"><div className="flex items-center gap-2"><Plane className="h-4 w-4" /> Flight</div></SelectItem>
+                    <SelectItem value="train"><div className="flex items-center gap-2"><Train className="h-4 w-4" /> Train</div></SelectItem>
+                    <SelectItem value="car"><div className="flex items-center gap-2"><Car className="h-4 w-4" /> Car / Road Trip</div></SelectItem>
+                    <SelectItem value="bike"><div className="flex items-center gap-2"><Bike className="h-4 w-4" /> Bike</div></SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="md:col-span-2">
+                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 text-lg rounded-xl" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Our Agents are Planning...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-2 h-5 w-5" />
+                      Generate AI Itinerary
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="glass-morphism border-accent/20">
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle className="font-headline">Voice & Multilingual Input</CardTitle>
+              <div className="flex items-center gap-2">
+                <Languages className="h-4 w-4 text-accent" />
+                <Select value={selectedLang} onValueChange={setSelectedLang}>
+                  <SelectTrigger className="w-32 bg-background/50 border-accent/50">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {languages.map(l => (
+                      <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <CardDescription>Speak or type your request in any regional language.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="relative">
+              <textarea
+                className="w-full h-40 p-6 rounded-2xl bg-background/50 border-accent/20 focus:border-accent outline-none text-xl resize-none placeholder:text-muted-foreground/50"
+                placeholder={selectedLang === 'en' ? "e.g. Plan a 5 day beach trip to Bali for 2 people with luxury hotels..." : "अपनी यात्रा योजना यहाँ लिखें..."}
+                value={voiceQuery}
+                onChange={(e) => setVoiceQuery(e.target.value)}
+              />
+              <Button 
+                size="icon" 
+                className="absolute bottom-4 right-4 h-12 w-12 rounded-full bg-accent text-accent-foreground hover:bg-accent/80"
+                onClick={() => {
+                  // Simulate recording start
+                  alert("Voice recording started (Simulated)");
+                }}
+              >
+                <Mic className="h-6 w-6" />
+              </Button>
+            </div>
+            <Button 
+              className="w-full bg-accent hover:bg-accent/90 text-accent-foreground h-12 text-lg rounded-xl"
+              onClick={handleVoiceSubmit}
+              disabled={loading || !voiceQuery}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Processing Language...
+                </>
+              ) : (
+                <>
+                  <Send className="mr-2 h-5 w-5" />
+                  Start Smart AI Planning
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
