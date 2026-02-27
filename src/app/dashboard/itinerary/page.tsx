@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -23,25 +23,51 @@ import {
   Info,
   MapPin,
   RefreshCw,
-  ChevronRight
+  Loader2
 } from 'lucide-react';
 import Link from 'next/link';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 export default function ItineraryPage() {
-  const [trip, setTrip] = useState<any>(null);
+  const { user } = useUser();
+  const db = useFirestore();
 
-  useEffect(() => {
-    const data = localStorage.getItem('currentTrip');
-    if (data) {
-      setTrip(JSON.parse(data));
-    }
-  }, []);
+  // Persistent Trip Memory Query
+  const tripsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, 'users', user.uid, 'trips'),
+      orderBy('updatedAt', 'desc'),
+      limit(1)
+    );
+  }, [db, user]);
+
+  const { data: tripsData, isLoading: isTripsLoading } = useCollection(tripsQuery);
+  
+  // Memory lookup
+  const trip = useMemo(() => {
+    if (tripsData && tripsData.length > 0) return tripsData[0];
+    const localData = typeof window !== 'undefined' ? localStorage.getItem('currentTrip') : null;
+    return localData ? JSON.parse(localData) : null;
+  }, [tripsData]);
+
+  if (isTripsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (!trip) return (
     <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8 border-2 border-dashed border-primary/20 rounded-3xl">
       <Info className="h-12 w-12 text-muted-foreground mb-4" />
-      <h2 className="text-xl font-bold">No Trip Plan Found</h2>
+      <h2 className="text-xl font-bold">No Trip Plan Found in Memory</h2>
       <p className="text-muted-foreground mt-2">Start by creating a new plan in the Planner section.</p>
+      <Button asChild className="mt-4 rounded-full">
+        <Link href="/planner">Go to Planner</Link>
+      </Button>
     </div>
   );
 
@@ -54,7 +80,7 @@ export default function ItineraryPage() {
             <Zap className="h-3 w-3 mr-1" /> Compressed Trip View
           </Badge>
           <h1 className="text-4xl font-headline font-bold">Trip Plan for {trip.meta?.destination}</h1>
-          <p className="text-muted-foreground text-lg">A day-wise overview of your journey.</p>
+          <p className="text-muted-foreground text-lg">A day-wise overview of your journey memory.</p>
         </div>
         <div className="flex flex-col gap-3">
           <div className="bg-card/50 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex items-center gap-4 shadow-xl">
@@ -168,10 +194,10 @@ export default function ItineraryPage() {
             <Sparkles className="h-8 w-8" />
           </div>
           <h3 className="text-2xl font-headline font-bold">Plan Finalized</h3>
-          <p className="text-muted-foreground text-sm">Your {trip.meta?.numberOfDays}-day compressed plan is ready. Head to the Booking Agent to secure your rates.</p>
+          <p className="text-muted-foreground text-sm">Your {trip.meta?.numberOfDays}-day compressed plan is ready in persistent storage. Head to the Booking Agent to secure your rates.</p>
           <div className="pt-2 flex justify-center">
              <Badge variant="outline" className="border-green-500/30 text-green-500 bg-green-500/5 px-4 py-2 font-bold flex items-center gap-2">
-                <CircleCheck className="h-4 w-4" /> 100% Validated
+                <CircleCheck className="h-4 w-4" /> 100% Validated Memory
              </Badge>
           </div>
         </Card>

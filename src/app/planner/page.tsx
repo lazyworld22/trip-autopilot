@@ -10,6 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Mic, Send, Sparkles, Loader2, Plane, Train, Car, Bike, Languages, Tags } from 'lucide-react';
 import { generateItinerary } from '@/ai/flows/itinerary-generator';
 import { voiceTravelPlanner } from '@/ai/flows/voice-travel-planner';
+import { useFirestore, useUser } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const languages = [
   { label: 'English', value: 'en' },
@@ -22,6 +26,8 @@ const languages = [
 
 export default function PlannerPage() {
   const router = useRouter();
+  const db = useFirestore();
+  const { user } = useUser();
   const [loading, setLoading] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceQuery, setVoiceQuery] = useState('');
@@ -38,6 +44,28 @@ export default function PlannerPage() {
     language: 'en'
   });
 
+  const saveTripToFirestore = async (tripData: any) => {
+    if (!user || !db) return;
+
+    const tripsRef = collection(db, 'users', user.uid, 'trips');
+    const fullTripData = {
+      ...tripData,
+      userId: user.uid,
+      status: 'planned',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      timestamp: serverTimestamp(),
+    };
+
+    addDoc(tripsRef, fullTripData).catch((error) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: tripsRef.path,
+        operation: 'create',
+        requestResourceData: fullTripData
+      }));
+    });
+  };
+
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -48,7 +76,10 @@ export default function PlannerPage() {
         interests: interestsArray,
         language: selectedLang 
       });
-      localStorage.setItem('currentTrip', JSON.stringify({ ...result, meta: formData }));
+      
+      const tripToSave = { ...result, meta: formData };
+      await saveTripToFirestore(tripToSave);
+      localStorage.setItem('currentTrip', JSON.stringify(tripToSave));
       router.push('/dashboard');
     } catch (error) {
       console.error(error);
@@ -66,13 +97,14 @@ export default function PlannerPage() {
         inputLanguage: selectedLang,
         outputLanguage: selectedLang,
       });
-      localStorage.setItem('currentTrip', JSON.stringify({
+
+      const tripToSave = {
         ...result.rawItineraryObject,
         itinerary: result.rawItineraryObject.dayWiseItinerary.map(d => ({
           day: d.day,
+          date: new Date().toISOString().split('T')[0], // Fallback date
           activities: d.activities.map(a => a.description),
           foodSuggestions: d.foodSuggestions || [],
-          places: d.activities.map(a => a.description.split('at ')[1] || a.description),
           estimatedDayCost: d.activities.reduce((sum, a) => sum + (a.estimatedCost || 0), 0)
         })),
         overallEstimatedCost: result.rawItineraryObject.totalEstimatedCost,
@@ -81,9 +113,14 @@ export default function PlannerPage() {
           numberOfDays: result.rawItineraryObject.numberOfDays,
           budget: result.rawItineraryObject.budget,
           transportMode: result.rawItineraryObject.transportMode || 'flight',
-          numberOfPeople: result.rawItineraryObject.numberOfPeople || 1
+          numberOfPeople: result.rawItineraryObject.numberOfPeople || 1,
+          language: selectedLang,
+          startDate: new Date().toISOString().split('T')[0],
         }
-      }));
+      };
+
+      await saveTripToFirestore(tripToSave);
+      localStorage.setItem('currentTrip', JSON.stringify(tripToSave));
       router.push('/dashboard');
     } catch (error) {
       console.error(error);

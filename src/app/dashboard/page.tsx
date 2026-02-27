@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -50,6 +50,10 @@ import {
 } from "@/components/ui/chart";
 import { rePlanItinerary } from '@/ai/flows/itinerary-generator';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const chartConfig = {
   amount: {
@@ -59,22 +63,35 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function DashboardPage() {
-  const [trip, setTrip] = useState<any>(null);
-  const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
+  const { user } = useUser();
+  const db = useFirestore();
+  const { toast } = useToast();
+
   const [isRePlanning, setIsRePlanning] = useState(false);
   const [rePlanOpen, setRePlanOpen] = useState(false);
   const [changeRequest, setChangeRequest] = useState('');
-  const { toast } = useToast();
 
-  useEffect(() => {
-    const data = localStorage.getItem('currentTrip');
-    if (data) {
-      setTrip(JSON.parse(data));
-    }
-  }, []);
+  // Persistent Trip Memory Query
+  const tripsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, 'users', user.uid, 'trips'),
+      orderBy('updatedAt', 'desc'),
+      limit(1)
+    );
+  }, [db, user]);
+
+  const { data: tripsData, isLoading: isTripsLoading } = useCollection(tripsQuery);
+  
+  // Use memory (Firestore) as primary, localStorage as fallback
+  const trip = useMemo(() => {
+    if (tripsData && tripsData.length > 0) return tripsData[0];
+    const localData = typeof window !== 'undefined' ? localStorage.getItem('currentTrip') : null;
+    return localData ? JSON.parse(localData) : null;
+  }, [tripsData]);
 
   const handleRePlan = async () => {
-    if (!changeRequest.trim()) return;
+    if (!changeRequest.trim() || !trip) return;
     
     setIsRePlanning(true);
     setRePlanOpen(false);
@@ -87,12 +104,28 @@ export default function DashboardPage() {
       });
 
       const updatedTrip = { ...result, meta: trip.meta };
-      setTrip(updatedTrip);
+      
+      // Update persistent memory in Firestore if logged in
+      if (user && db && trip.id) {
+        const tripRef = doc(db, 'users', user.uid, 'trips', trip.id);
+        updateDoc(tripRef, {
+          ...updatedTrip,
+          updatedAt: new Date().toISOString(),
+          timestamp: serverTimestamp(),
+        }).catch((error) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: tripRef.path,
+            operation: 'update',
+            requestResourceData: updatedTrip
+          }));
+        });
+      }
+
       localStorage.setItem('currentTrip', JSON.stringify(updatedTrip));
       
       toast({
         title: "Trip Re-planned!",
-        description: "Your trip has been updated with your requested changes.",
+        description: "Your trip memory has been updated with your requested changes.",
       });
       setChangeRequest('');
     } catch (error) {
@@ -100,12 +133,20 @@ export default function DashboardPage() {
       toast({
         variant: "destructive",
         title: "Re-plan Failed",
-        description: "Could not update your trip. Please try again.",
+        description: "Could not update your trip memory. Please try again.",
       });
     } finally {
       setIsRePlanning(false);
     }
   };
+
+  if (isTripsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (!trip) {
     return (
