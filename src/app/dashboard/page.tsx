@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +18,6 @@ import {
   MapPin, 
   Users, 
   Banknote, 
-  CloudSun, 
   ArrowRight,
   Plane,
   Train,
@@ -86,7 +85,6 @@ export default function DashboardPage() {
 
   const { data: tripsData, isLoading: isTripsLoading } = useCollection(tripsQuery);
   
-  // Sync trip from Firestore or fallback to localStorage only after mount to prevent hydration errors
   useEffect(() => {
     if (!isTripsLoading) {
       if (tripsData && tripsData.length > 0) {
@@ -120,7 +118,6 @@ export default function DashboardPage() {
 
       const updatedTrip = { ...result, meta: trip.meta };
       
-      // Update persistent memory in Firestore if logged in
       if (user && db && trip.id) {
         const tripRef = doc(db, 'users', user.uid, 'trips', trip.id);
         updateDoc(tripRef, {
@@ -140,16 +137,16 @@ export default function DashboardPage() {
       setTrip(updatedTrip);
       
       toast({
-        title: "Trip Re-planned!",
-        description: "Your trip memory has been updated with your requested changes.",
+        title: "Journey Updated!",
+        description: "Your trip memory has been re-audited and saved.",
       });
       setChangeRequest('');
     } catch (error) {
       console.error(error);
       toast({
         variant: "destructive",
-        title: "Re-plan Failed",
-        description: "Could not update your trip memory. Please try again.",
+        title: "Update Failed",
+        description: "Could not re-audit your journey. Please try again.",
       });
     } finally {
       setIsRePlanning(false);
@@ -159,7 +156,7 @@ export default function DashboardPage() {
   if (isTripsLoading || !isMemoryLoaded) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
       </div>
     );
   }
@@ -167,17 +164,17 @@ export default function DashboardPage() {
   if (!trip) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
-        <Card className="max-w-md w-full glass-morphism">
+        <Card className="max-w-md w-full glass-morphism border-primary/20">
           <CardHeader className="text-center">
-            <div className="mx-auto bg-primary/20 w-16 h-16 rounded-full flex items-center justify-center mb-4">
-              <MapPin className="h-8 w-8 text-primary" />
+            <div className="mx-auto bg-primary/10 w-20 h-20 rounded-3xl flex items-center justify-center mb-6 shadow-xl">
+              <Compass className="h-10 w-10 text-primary animate-pulse" />
             </div>
-            <CardTitle>No Active Trip Found</CardTitle>
-            <CardDescription>You haven't planned a trip yet. Start your journey with our AI agent.</CardDescription>
+            <CardTitle className="text-2xl font-headline">Ready for Takeoff?</CardTitle>
+            <CardDescription className="text-base">No active journey found in memory. Start planning your next mission with our AI auditor.</CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center">
-            <Button asChild className="rounded-full px-8">
-              <Link href="/planner">Plan a Trip</Link>
+          <CardContent className="flex justify-center pb-8">
+            <Button asChild size="lg" className="rounded-full px-10 h-12 shadow-xl shadow-primary/20">
+              <Link href="/planner">Initialize Planner</Link>
             </Button>
           </CardContent>
         </Card>
@@ -196,375 +193,405 @@ export default function DashboardPage() {
 
   const budgetSplitData = [
     { name: 'Slot 1: Bookings', amount: trip.totalBookingsCost || (trip.meta?.budget * 0.6) || 0, color: 'hsl(var(--primary))' },
-    { name: 'Slot 2: Daily Exp', amount: trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4) || 0, color: 'hsl(var(--accent))' },
+    { name: 'Slot 2: Daily Expenses', amount: trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4) || 0, color: 'hsl(var(--accent))' },
   ];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-headline font-bold flex items-center gap-3">
-            <span className="bg-primary/10 p-2 rounded-xl text-primary"><Navigation className="h-6 w-6" /></span>
-            Trip to {trip.meta?.destination}
+    <div className="space-y-10 max-w-7xl mx-auto pb-12">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 mb-2">
+            <Badge variant="outline" className="border-accent/40 text-accent bg-accent/5 px-3 py-0.5 rounded-full uppercase tracking-tighter text-[10px] font-bold">
+              <Sparkles className="h-3 w-3 mr-1" /> Agent-Managed Journey
+            </Badge>
+          </div>
+          <h1 className="text-4xl font-headline font-bold tracking-tight flex items-center gap-4">
+            <span className="bg-primary/10 p-3 rounded-2xl text-primary shadow-inner"><Navigation className="h-7 w-7" /></span>
+            {trip.meta?.destination}
           </h1>
-          <p className="text-muted-foreground mt-1">Real-time market auditing active for {trip.meta?.destination}.</p>
+          <p className="text-muted-foreground font-medium">Real-time market auditing active for your {trip.meta?.numberOfDays}-day mission.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           <Button 
             onClick={() => setRePlanOpen(true)}
             variant="outline" 
             disabled={isRePlanning}
-            className="rounded-full border-primary/30 hover:bg-primary/5 gap-2 h-10 shadow-lg"
+            className="rounded-full border-primary/30 hover:bg-primary/5 gap-2 h-11 px-6 shadow-lg bg-background/50 backdrop-blur-sm"
           >
             {isRePlanning ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4 text-primary" />
             )}
-            {isRePlanning ? "Agent Re-planning..." : "Modify Journey"}
+            {isRePlanning ? "Auditing Changes..." : "Modify Mission"}
           </Button>
-          <Badge variant="outline" className="border-green-500/30 bg-green-500/5 text-green-500 px-4 py-1.5 rounded-full font-bold flex items-center gap-2">
-            <Zap className="h-4 w-4 animate-pulse" />
-            Live Market Audit
-          </Badge>
+          <div className="bg-green-500/10 border border-green-500/20 px-5 py-2 rounded-full flex items-center gap-3">
+            <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+            <span className="text-xs font-bold text-green-500 uppercase tracking-widest">Live Audit Active</span>
+          </div>
         </div>
       </div>
 
       {/* Weather & Seasonal Insights */}
-      <Card className="glass-morphism border-accent/20 bg-accent/5">
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-accent/20 flex items-center justify-center text-accent shrink-0">
-                <ThermometerSun className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-widest text-accent mb-1">Seasonal Report</h3>
-                <p className="text-lg font-medium leading-snug">
-                  {trip.seasonalSummary || "Perfect travel window: moderate crowds and stable conditions."}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
-                <Umbrella className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-widest text-primary mb-1">Weather Outlook</h3>
-                <p className="text-lg font-medium leading-snug">
-                  {trip.weatherOutlook || "Expect clear mornings with mild evening humidity."}
-                </p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Budget Slot Overview */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="glass-morphism border-primary/20 bg-primary/5">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
-                <BookmarkCheck className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 1: Major Bookings</p>
-                <p className="text-2xl font-headline font-bold">₹{(trip.totalBookingsCost || (trip.meta?.budget * 0.6)).toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <Badge className="bg-primary text-primary-foreground border-none">Upfront</Badge>
-              <p className="text-[10px] text-muted-foreground mt-1">Transport & Hotels</p>
-            </div>
+        <Card className="glass-morphism overflow-hidden group">
+          <CardContent className="p-0">
+             <div className="flex items-stretch h-full">
+                <div className="w-2 bg-accent" />
+                <div className="p-6 flex-1 flex items-start gap-5">
+                   <div className="h-14 w-14 rounded-2xl bg-accent/10 flex items-center justify-center text-accent shrink-0 shadow-inner group-hover:scale-110 transition-transform">
+                    <ThermometerSun className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-accent/80 mb-2">Seasonal Intelligence</h3>
+                    <p className="text-lg font-medium leading-relaxed">
+                      {trip.seasonalSummary || "Peak travel window detected: Optimal conditions for your chosen destination."}
+                    </p>
+                  </div>
+                </div>
+             </div>
           </CardContent>
         </Card>
-        <Card className="glass-morphism border-accent/20 bg-accent/5">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-2xl bg-accent/20 flex items-center justify-center text-accent">
-                <Wallet className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 2: Daily Expenses</p>
-                <p className="text-2xl font-headline font-bold">₹{(trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4)).toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <Badge variant="outline" className="border-accent text-accent">On-the-go</Badge>
-              <p className="text-[10px] text-muted-foreground mt-1">Food & Local</p>
-            </div>
+        <Card className="glass-morphism overflow-hidden group">
+          <CardContent className="p-0">
+             <div className="flex items-stretch h-full">
+                <div className="w-2 bg-primary" />
+                <div className="p-6 flex-1 flex items-start gap-5">
+                   <div className="h-14 w-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shrink-0 shadow-inner group-hover:scale-110 transition-transform">
+                    <Umbrella className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-primary/80 mb-2">Atmospheric Outlook</h3>
+                    <p className="text-lg font-medium leading-relaxed">
+                      {trip.weatherOutlook || "Stable weather patterns identified. Forecast favors all planned outdoor missions."}
+                    </p>
+                  </div>
+                </div>
+             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="glass-morphism border-primary/10 overflow-hidden">
-        <CardContent className="p-0">
-          <div className="grid grid-cols-1 md:grid-cols-3">
-            <div className="p-6 md:col-span-2 space-y-6">
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Quick Route Overview</h3>
-                <div className="flex items-center justify-between relative px-4">
-                  <div className="absolute top-1/2 left-0 w-full h-0.5 border-t-2 border-dashed border-primary/20 -translate-y-1/2 z-0" />
-                  
-                  <div className="relative z-10 flex flex-col items-center gap-2">
-                    <div className="h-12 w-12 rounded-full bg-background border-2 border-primary flex items-center justify-center shadow-xl">
-                      <MapPin className="h-5 w-5 text-primary" />
-                    </div>
-                    <span className="text-xs font-bold">Origin</span>
-                  </div>
-
-                  <div className="relative z-10 flex flex-col items-center gap-2">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse">
-                      {getTransportIcon(trip.meta?.transportMode)}
-                    </div>
-                    <span className="text-[10px] text-muted-foreground uppercase">{trip.meta?.transportMode || 'Flight'}</span>
-                  </div>
-
-                  <div className="relative z-10 flex flex-col items-center gap-2">
-                    <div className="h-12 w-12 rounded-full bg-primary flex items-center justify-center shadow-xl shadow-primary/40">
-                      <Compass className="h-5 w-5 text-primary-foreground" />
-                    </div>
-                    <span className="text-xs font-bold">{trip.meta?.destination}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Duration</p>
-                  <p className="font-bold text-sm flex items-center gap-1"><Calendar className="h-3 w-3" /> {trip.meta?.numberOfDays} Days</p>
-                </div>
-                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Total Budget</p>
-                  <p className="font-bold text-sm flex items-center gap-1"><Banknote className="h-3 w-3" /> ₹{trip.meta?.budget?.toLocaleString()}</p>
-                </div>
-                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Group Size</p>
-                  <p className="font-bold text-sm flex items-center gap-1"><Users className="h-3 w-3" /> {trip.meta?.numberOfPeople || 1} Person</p>
-                </div>
-                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Status</p>
-                  <p className="font-bold text-sm flex items-center gap-1 text-green-500 animate-pulse"><Zap className="h-3 w-3" /> Audited</p>
-                </div>
-              </div>
-            </div>
-            <div className="relative h-48 md:h-full">
-              <img 
-                src={`https://picsum.photos/seed/${trip.meta?.destination}/600/400`} 
-                alt={trip.meta?.destination} 
-                className="absolute inset-0 w-full h-full object-cover"
-                data-ai-hint="destination landscape"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-l from-background via-transparent to-transparent" />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
+      {/* Main Stats Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
-          <Card className="glass-morphism border-primary/10">
-            <CardHeader>
-              <CardTitle className="font-headline flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
-                Plan Highlights
-              </CardTitle>
-              <CardDescription>AI-curated summary based on current market availability.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-muted-foreground leading-relaxed italic border-l-4 border-primary/30 pl-4">
-                "{trip.overallTravelPlan || "An optimized plan focusing on your interests and current weather."}"
-              </p>
-              {trip.marketAuditNotes && (
-                <div className="p-4 rounded-xl bg-green-500/5 border border-green-500/10 flex items-start gap-3">
-                   <Zap className="h-5 w-5 text-green-500 shrink-0" />
-                   <p className="text-xs text-green-500 font-medium">Market Audit: {trip.marketAuditNotes}</p>
+          {/* Main Visual Card */}
+          <Card className="glass-morphism overflow-hidden border-none shadow-2xl relative">
+            <CardContent className="p-0">
+              <div className="grid grid-cols-1 md:grid-cols-5">
+                <div className="p-8 md:col-span-3 space-y-8">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-6">Route Intelligence Overview</h3>
+                    <div className="flex items-center justify-between relative px-6">
+                      <div className="absolute top-1/2 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent -translate-y-1/2 z-0" />
+                      
+                      <div className="relative z-10 flex flex-col items-center gap-3">
+                        <div className="h-14 w-14 rounded-2xl bg-background border border-border flex items-center justify-center shadow-xl">
+                          <MapPin className="h-6 w-6 text-primary" />
+                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Origin</span>
+                      </div>
+
+                      <div className="relative z-10 flex flex-col items-center gap-3">
+                        <div className="h-12 w-12 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center animate-bounce duration-[2000ms]">
+                          {getTransportIcon(trip.meta?.transportMode)}
+                        </div>
+                        <Badge variant="outline" className="text-[9px] border-accent/30 text-accent uppercase tracking-tighter bg-accent/5">
+                           {trip.meta?.transportMode || 'Flight'}
+                        </Badge>
+                      </div>
+
+                      <div className="relative z-10 flex flex-col items-center gap-3">
+                        <div className="h-14 w-14 rounded-2xl bg-primary flex items-center justify-center shadow-xl shadow-primary/30 border border-primary-foreground/20">
+                          <Compass className="h-6 w-6 text-primary-foreground" />
+                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Destination</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 shadow-sm card-hover">
+                      <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1 tracking-widest">Duration</p>
+                      <p className="font-bold text-sm flex items-center gap-2"><Calendar className="h-3.5 w-3.5 text-primary" /> {trip.meta?.numberOfDays} Days</p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 shadow-sm card-hover">
+                      <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1 tracking-widest">Cap. Budget</p>
+                      <p className="font-bold text-sm flex items-center gap-2"><Banknote className="h-3.5 w-3.5 text-primary" /> ₹{trip.meta?.budget?.toLocaleString()}</p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 shadow-sm card-hover">
+                      <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1 tracking-widest">Personnel</p>
+                      <p className="font-bold text-sm flex items-center gap-2"><Users className="h-3.5 w-3.5 text-primary" /> {trip.meta?.numberOfPeople || 1} Unit</p>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 shadow-sm card-hover">
+                      <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1 tracking-widest">Protocol</p>
+                      <p className="font-bold text-sm flex items-center gap-2 text-green-500"><Zap className="h-3.5 w-3.5" /> Audited</p>
+                    </div>
+                  </div>
                 </div>
-              )}
+                <div className="relative md:col-span-2 min-h-[300px]">
+                  <img 
+                    src={`https://picsum.photos/seed/${trip.meta?.destination}/800/600`} 
+                    alt={trip.meta?.destination} 
+                    className="absolute inset-0 w-full h-full object-cover grayscale-[0.2] contrast-125"
+                    data-ai-hint="destination overview"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-l from-background via-background/40 to-transparent" />
+                  <div className="absolute bottom-6 right-6 text-right">
+                     <p className="text-4xl font-headline font-bold text-white drop-shadow-lg">{trip.meta?.destination}</p>
+                     <p className="text-xs font-bold text-white/80 uppercase tracking-[0.3em]">Verified Location</p>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
+          {/* Budget Slot Visualization */}
           <Card className="glass-morphism border-primary/10">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-primary" />
-                Budget Slot Utilization
-              </CardTitle>
-              <CardDescription>Slot 1 (Bookings) vs Slot 2 (Daily Expenses)</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-3 font-headline">
+                  <BarChart3 className="h-6 w-6 text-primary" />
+                  Financial Allocation Logic
+                </CardTitle>
+                <CardDescription>Slot 1 (Mandatory Bookings) vs Slot 2 (Operational Expenses)</CardDescription>
+              </div>
+              <div className="text-right">
+                 <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1">Total Audited Spend</p>
+                 <p className="text-2xl font-headline font-bold text-primary">₹{trip.meta?.budget?.toLocaleString()}</p>
+              </div>
             </CardHeader>
             <CardContent>
-              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
                 <BarChart data={budgetSplitData}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.1} />
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.05} />
                   <XAxis
                     dataKey="name"
                     tickLine={false}
-                    tickMargin={10}
+                    tickMargin={12}
                     axisLine={false}
+                    className="font-bold text-[10px] uppercase tracking-widest"
                   />
                   <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                  <Bar dataKey="amount" radius={8} barSize={60}>
+                  <Bar dataKey="amount" radius={[8, 8, 0, 0]} barSize={80}>
                     {budgetSplitData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Bar>
                 </BarChart>
               </ChartContainer>
+              
+              <div className="grid grid-cols-2 gap-4 mt-8">
+                <div className="p-5 rounded-3xl bg-primary/5 border border-primary/10 flex items-center justify-between group cursor-default">
+                  <div className="flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+                      <BookmarkCheck className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">Slot 1 Allocation</p>
+                      <p className="text-xl font-bold">₹{(trip.totalBookingsCost || (trip.meta?.budget * 0.6)).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="border-primary/20 text-primary text-[9px] uppercase font-bold">Priority</Badge>
+                </div>
+                <div className="p-5 rounded-3xl bg-accent/5 border border-accent/10 flex items-center justify-between group cursor-default">
+                  <div className="flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-2xl bg-accent/20 flex items-center justify-center text-accent group-hover:scale-110 transition-transform">
+                      <Wallet className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">Slot 2 Allocation</p>
+                      <p className="text-xl font-bold">₹{(trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4)).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="border-accent/20 text-accent text-[9px] uppercase font-bold">Flexible</Badge>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
 
+        {/* Sidebar Sections */}
         <div className="space-y-8">
-          <Card className="glass-morphism border-primary/10">
-            <CardHeader>
-              <CardTitle className="text-xl font-headline flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-primary" />
-                Must Visit
+           <Card className="glass-morphism border-primary/10 shadow-xl">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-headline flex items-center gap-3">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Plan Intelligence
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="relative p-6 rounded-3xl bg-primary/5 border border-primary/10 italic text-muted-foreground leading-relaxed">
+                <div className="absolute top-2 left-2 opacity-20"><Sparkles className="h-4 w-4" /></div>
+                "{trip.overallTravelPlan || "Optimized plan parameters detected. Your mission is ready for execution."}"
+              </div>
+              {trip.marketAuditNotes && (
+                <div className="p-4 rounded-2xl bg-green-500/5 border border-green-500/10 flex items-start gap-4">
+                   <Zap className="h-5 w-5 text-green-500 shrink-0 animate-pulse" />
+                   <div className="space-y-1">
+                      <p className="text-[10px] font-bold text-green-500 uppercase tracking-widest">Market Integrity Audit</p>
+                      <p className="text-xs text-green-500/90 leading-snug">{trip.marketAuditNotes}</p>
+                   </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="glass-morphism border-primary/10 shadow-xl">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-headline flex items-center gap-3">
+                <MapPin className="h-5 w-5 text-accent" />
+                Verified POIs
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {(trip.recommendedPlaces || []).slice(0, 3).map((place: string, i: number) => (
+              {(trip.recommendedPlaces || []).slice(0, 4).map((place: string, i: number) => (
                 <div 
                   key={i} 
                   onClick={() => setSelectedPlace(place)}
-                  className="flex items-center gap-4 group cursor-pointer hover:bg-white/5 p-2 rounded-xl transition-colors"
+                  className="flex items-center gap-4 group cursor-pointer hover:bg-white/5 p-3 rounded-2xl transition-all border border-transparent hover:border-accent/20"
                 >
                   <img 
-                    src={`https://picsum.photos/seed/place-${i}/200/200`} 
-                    className="h-14 w-14 rounded-lg object-cover group-hover:scale-105 transition-transform" 
-                    data-ai-hint="tourist spot"
+                    src={`https://picsum.photos/seed/poi-${i}-${place}/200/200`} 
+                    className="h-16 w-16 rounded-xl object-cover group-hover:scale-110 transition-transform shadow-lg" 
+                    data-ai-hint="tourist destination"
                   />
                   <div className="flex-1">
-                    <p className="font-bold text-sm line-clamp-1">{place}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase">Top Rated</p>
+                    <p className="font-bold text-sm line-clamp-1 group-hover:text-accent transition-colors">{place}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                       <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                       <span className="text-[10px] text-muted-foreground uppercase font-bold">4.8 • Top Pick</span>
+                    </div>
                   </div>
-                  <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-all" />
+                  <ArrowRight className="h-4 w-4 text-accent opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                 </div>
               ))}
             </CardContent>
           </Card>
 
-          <Card className="glass-morphism border-primary/30 bg-primary/5 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-               <Plane className="h-24 w-24 -rotate-12" />
+          <Card className="glass-morphism border-primary/30 bg-primary/5 relative overflow-hidden group shadow-2xl">
+            <div className="absolute -top-6 -right-6 opacity-5 group-hover:opacity-10 transition-opacity rotate-12">
+               <Plane className="h-32 w-32" />
             </div>
             <CardHeader>
-              <CardTitle className="text-xl font-headline text-primary">Booking Agent</CardTitle>
-              <CardDescription>Secure audited rates for your journey.</CardDescription>
+              <CardTitle className="text-2xl font-headline text-primary">Booking Agent</CardTitle>
+              <CardDescription className="text-sm">Initiate automated booking sequences for audited rates.</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
-              <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl shadow-lg shadow-primary/20">
-                <Link href="/dashboard/bookings">Launch Agent</Link>
+              <Button asChild size="lg" className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl shadow-xl shadow-primary/20 h-12">
+                <Link href="/dashboard/bookings">Launch Sequence</Link>
               </Button>
             </CardContent>
           </Card>
         </div>
       </div>
 
+      {/* Re-planning Dialog */}
+      <Dialog open={rePlanOpen} onOpenChange={setRePlanOpen}>
+        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[550px] p-8">
+          <DialogHeader className="mb-6">
+            <DialogTitle className="flex items-center gap-3 text-3xl font-headline font-bold">
+              <RefreshCw className="h-8 w-8 text-primary animate-spin-slow" /> Re-Audit Mission
+            </DialogTitle>
+            <DialogDescription className="text-base pt-2">
+              Describe the dynamic change required. Our agent will perform a fresh market audit and re-allocate your budget slots in real-time.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Textarea
+              placeholder="e.g. Include a local heritage walk on Day 2, or optimize Day 4 for nature photography."
+              value={changeRequest}
+              onChange={(e) => setChangeRequest(e.target.value)}
+              className="min-h-[160px] bg-background/50 border-primary/10 rounded-2xl p-4 text-lg focus:ring-accent"
+            />
+          </div>
+          <DialogFooter className="mt-8 gap-4">
+            <Button variant="ghost" onClick={() => setRePlanOpen(false)} className="rounded-full h-11 px-8">Discard</Button>
+            <Button 
+              onClick={handleRePlan} 
+              disabled={!changeRequest.trim()}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full h-11 px-10 shadow-xl shadow-primary/20"
+            >
+              Confirm Update
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Location Info Dialog */}
       <Dialog open={!!selectedPlace} onOpenChange={(open) => !open && setSelectedPlace(null)}>
-        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[500px] p-0 overflow-hidden">
-          <div className="relative h-48 w-full">
+        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[550px] p-0 overflow-hidden rounded-[2rem] border-none shadow-3xl">
+          <div className="relative h-60 w-full">
             <img 
-              src={`https://picsum.photos/seed/${selectedPlace}/800/400`} 
+              src={`https://picsum.photos/seed/poi-detail-${selectedPlace}/1000/600`} 
               alt={selectedPlace || 'Location'} 
               className="absolute inset-0 w-full h-full object-cover"
-              data-ai-hint="scenic location info"
+              data-ai-hint="verified destination"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-background to-transparent" />
-            <div className="absolute bottom-4 left-6">
-              <Badge className="bg-primary text-primary-foreground border-none mb-2">Verified Spot</Badge>
-              <h2 className="text-3xl font-headline font-bold text-white shadow-sm">{selectedPlace}</h2>
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
+            <div className="absolute bottom-6 left-8">
+              <Badge className="bg-accent text-accent-foreground border-none mb-3 px-3 py-1 font-bold uppercase tracking-widest text-[10px]">Audited Spot</Badge>
+              <h2 className="text-4xl font-headline font-bold text-white drop-shadow-2xl">{selectedPlace}</h2>
             </div>
           </div>
           
-          <div className="p-6 space-y-6">
-            <div className="flex gap-4 items-start">
-              <div className="flex-1 space-y-4">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-                  <span className="font-bold text-foreground">4.8</span>
-                  <span>(12k+ reviews)</span>
-                  <span className="mx-2">•</span>
+          <div className="p-8 space-y-8">
+            <div className="grid grid-cols-1 gap-6">
+              <div className="flex items-center gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <Star className="h-5 w-5 text-yellow-500 fill-yellow-500" />
+                  <span className="font-bold text-xl">4.8</span>
+                  <span className="text-muted-foreground">(24k+ Global Audits)</span>
+                </div>
+                <div className="h-4 w-[1px] bg-border" />
+                <div className="flex items-center gap-2 text-muted-foreground">
                   <Clock className="h-4 w-4" />
-                  <span>Open: 9 AM - 7 PM</span>
+                  <span className="font-medium">Open 08:00 - 20:00</span>
                 </div>
-                
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {selectedPlace} is one of the most highly recommended destinations in {trip.meta?.destination}. Known for its cultural significance and breathtaking views, it's a must-visit for anyone interested in {trip.meta?.interests?.[0] || 'local culture'}.
-                </p>
+              </div>
+              
+              <p className="text-lg leading-relaxed text-muted-foreground font-medium italic">
+                {selectedPlace} is a verified high-interest point in {trip.meta?.destination}. Known for its strategic cultural importance and unmatched panoramic outlooks, our agents recommend a minimum 3-hour engagement.
+              </p>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 space-y-1">
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Safety Index</p>
-                    <div className="flex items-center gap-2 text-primary">
-                       <ShieldCheck className="h-4 w-4" />
-                       <span className="text-sm font-bold">Excellent</span>
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-accent/5 border border-accent/10 space-y-1">
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Peak Time</p>
-                    <div className="flex items-center gap-2 text-accent">
-                       <Clock className="h-4 w-4" />
-                       <span className="text-sm font-bold">4 PM - 6 PM</span>
-                    </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-5 rounded-3xl bg-primary/5 border border-primary/10 space-y-2">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Security Status</p>
+                  <div className="flex items-center gap-2 text-primary">
+                       <ShieldCheck className="h-5 w-5" />
+                       <span className="text-base font-bold">High Integrity</span>
                   </div>
                 </div>
-
-                <div className="p-4 rounded-xl bg-secondary/50 border border-border flex items-start gap-3">
-                  <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider mb-1">Local Pro Tip</p>
-                    <p className="text-xs text-muted-foreground">Visit early on weekdays to avoid the crowds. Most local vendors here accept digital payments via UPI.</p>
+                <div className="p-5 rounded-3xl bg-accent/5 border border-accent/10 space-y-2">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Optimal Window</p>
+                  <div className="flex items-center gap-2 text-accent">
+                       <Clock className="h-5 w-5" />
+                       <span className="text-base font-bold">16:00 - 18:30</span>
                   </div>
+                </div>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-secondary/50 border border-border flex items-start gap-4">
+                <Info className="h-6 w-6 text-primary shrink-0 mt-1" />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-2 text-primary">Mission Intel</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">Early arrival is advised for optimal lighting. Mobile payments via verified UPI protocols are standard throughout the perimeter.</p>
                 </div>
               </div>
             </div>
 
-            <div className="flex gap-3">
-              <Button className="flex-1 rounded-xl h-11" variant="default" asChild>
+            <div className="flex gap-4 pt-4">
+              <Button className="flex-1 rounded-full h-14 text-lg font-bold shadow-xl shadow-primary/20" variant="default" asChild>
                 <Link href="/dashboard/map">
-                  <Navigation className="h-4 w-4 mr-2" /> Get Directions
+                  <Navigation className="h-5 w-5 mr-3" /> Navigation Core
                 </Link>
               </Button>
-              <Button size="icon" variant="outline" className="rounded-xl h-11 w-11" onClick={() => setSelectedPlace(null)}>
-                <ArrowRight className="h-4 w-4 rotate-180" />
+              <Button size="icon" variant="outline" className="rounded-full h-14 w-14 border-primary/30" onClick={() => setSelectedPlace(null)}>
+                <ArrowRight className="h-6 w-6 rotate-180" />
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Re-planning Dialog */}
-      <Dialog open={rePlanOpen} onOpenChange={setRePlanOpen}>
-        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-2xl font-headline font-bold">
-              <RefreshCw className="h-6 w-6 text-primary" /> Modify Journey Plan
-            </DialogTitle>
-            <DialogDescription className="text-muted-foreground">
-              Describe the sudden change or addition you'd like to make. Our AI agent will audit the costs and re-allocate your budget pools.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Textarea
-              placeholder="e.g. Add a visit to the local museum on Day 2, or make Day 3 focused on relaxation."
-              value={changeRequest}
-              onChange={(e) => setChangeRequest(e.target.value)}
-              className="min-h-[120px] bg-background/50 border-primary/10 rounded-xl"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setRePlanOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button 
-              onClick={handleRePlan} 
-              disabled={!changeRequest.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl px-6 shadow-lg shadow-primary/20"
-            >
-              Update Journey
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
