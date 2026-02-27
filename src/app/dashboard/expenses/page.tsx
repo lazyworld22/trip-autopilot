@@ -13,8 +13,30 @@ import {
   ArrowUpRight, 
   ArrowDownLeft,
   Banknote,
-  Info
+  Info,
+  BarChart3
 } from 'lucide-react';
+import { 
+  Bar, 
+  BarChart, 
+  CartesianGrid, 
+  XAxis, 
+  YAxis, 
+  ResponsiveContainer 
+} from "recharts";
+import {
+  ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+
+const chartConfig = {
+  amount: {
+    label: "Amount (₹)",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 export default function ExpensesPage() {
   const [trip, setTrip] = useState<any>(null);
@@ -26,11 +48,10 @@ export default function ExpensesPage() {
       const parsedTrip = JSON.parse(data);
       setTrip(parsedTrip);
 
-      // Generate dynamic expenses from the itinerary if they don't exist
       if (parsedTrip.itinerary) {
         const generatedExpenses = parsedTrip.itinerary.map((day: any, idx: number) => ({
           id: idx + 1,
-          name: `Day ${day.day} Activities & Food`,
+          name: `Day ${day.day}`,
           category: 'Daily Exp',
           amount: day.estimatedDayCost || 0,
           paidBy: 'Me',
@@ -47,6 +68,11 @@ export default function ExpensesPage() {
   const numPeople = trip?.meta?.numberOfPeople || 1;
   const perPerson = numPeople > 0 ? totalSpent / numPeople : totalSpent;
 
+  const chartData = expenses.map(e => ({
+    name: e.name,
+    amount: e.amount,
+  }));
+
   return (
     <div className="max-w-6xl mx-auto space-y-8">
       <div className="flex justify-between items-center">
@@ -61,6 +87,37 @@ export default function ExpensesPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-2 space-y-8">
+          <Card className="glass-morphism border-primary/20">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                Spending Trend
+              </CardTitle>
+              <CardDescription>Daily estimated costs from your itinerary</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
+                <BarChart data={chartData}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.1} />
+                  <XAxis
+                    dataKey="name"
+                    tickLine={false}
+                    tickMargin={10}
+                    axisLine={false}
+                    tickFormatter={(value) => value}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                  <Bar 
+                    dataKey="amount" 
+                    fill="var(--color-amount)" 
+                    radius={8} 
+                    barSize={32}
+                  />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+
           <Card className="glass-morphism border-primary/20">
             <CardHeader>
               <CardTitle>Budget Overview</CardTitle>
@@ -108,7 +165,7 @@ export default function ExpensesPage() {
                           <Banknote className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-semibold">{expense.name}</p>
+                          <p className="font-semibold">{expense.name} Activities & Food</p>
                           <p className="text-xs text-muted-foreground">Paid by {expense.paidBy} • {expense.date}</p>
                         </div>
                       </div>

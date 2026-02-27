@@ -20,9 +20,24 @@ import {
   Compass,
   Clock,
   Navigation,
-  Sparkles
+  Sparkles,
+  BarChart3
 } from 'lucide-react';
 import Link from 'next/link';
+import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
+import {
+  ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+
+const chartConfig = {
+  amount: {
+    label: "Cost (₹)",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 export default function DashboardPage() {
   const [trip, setTrip] = useState<any>(null);
@@ -64,6 +79,11 @@ export default function DashboardPage() {
     }
   };
 
+  const chartData = trip.itinerary?.map((day: any) => ({
+    day: `Day ${day.day}`,
+    amount: day.estimatedDayCost || 0,
+  })) || [];
+
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -85,7 +105,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Visual Directions / Route Overview */}
       <Card className="glass-morphism border-primary/10 overflow-hidden">
         <CardContent className="p-0">
           <div className="grid grid-cols-1 md:grid-cols-3">
@@ -185,6 +204,35 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-morphism border-primary/10">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                Trip Cost Distribution
+              </CardTitle>
+              <CardDescription>Estimated costs per day</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[250px] w-full">
+                <BarChart data={chartData}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.1} />
+                  <XAxis
+                    dataKey="day"
+                    tickLine={false}
+                    tickMargin={10}
+                    axisLine={false}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                  <Bar 
+                    dataKey="amount" 
+                    fill="var(--color-amount)" 
+                    radius={4} 
+                  />
+                </BarChart>
+              </ChartContainer>
             </CardContent>
           </Card>
 
