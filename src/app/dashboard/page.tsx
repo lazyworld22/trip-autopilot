@@ -70,6 +70,7 @@ export default function DashboardPage() {
   const [isRePlanning, setIsRePlanning] = useState(false);
   const [rePlanOpen, setRePlanOpen] = useState(false);
   const [changeRequest, setChangeRequest] = useState('');
+  const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
 
   // Persistent Trip Memory Query
   const tripsQuery = useMemoFirebase(() => {
