@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, 
   CalendarDays, 
@@ -11,9 +11,12 @@ import {
   BookmarkCheck, 
   Bell, 
   Plane,
-  Settings
+  Settings,
+  LogOut
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 const menuItems = [
   { name: 'Overview', icon: LayoutDashboard, href: '/dashboard' },
@@ -25,6 +28,17 @@ const menuItems = [
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/');
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  };
 
   return (
     <aside className="hidden md:flex flex-col w-64 border-r border-white/10 glass-morphism h-screen fixed top-0 left-0 z-40">
@@ -65,6 +79,13 @@ export default function DashboardSidebar() {
         <button className="flex items-center gap-3 px-4 py-3 w-full text-muted-foreground hover:bg-white/5 hover:text-foreground rounded-xl">
           <Settings className="h-5 w-5" />
           <span>Settings</span>
+        </button>
+        <button 
+          onClick={handleLogout}
+          className="flex items-center gap-3 px-4 py-3 w-full text-destructive hover:bg-destructive/10 rounded-xl transition-colors"
+        >
+          <LogOut className="h-5 w-5" />
+          <span>Logout</span>
         </button>
       </div>
     </aside>

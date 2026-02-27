@@ -1,9 +1,14 @@
 
+'use client';
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Plane, Compass, Map, ShieldCheck, Zap, Globe } from 'lucide-react';
+import { Plane, Compass, Map, ShieldCheck, Zap, Globe, LogIn, LayoutDashboard } from 'lucide-react';
+import { useUser } from '@/firebase';
 
 export default function Home() {
+  const { user, isUserLoading } = useUser();
+
   return (
     <div className="flex flex-col min-h-screen">
       {/* Header */}
@@ -12,13 +17,25 @@ export default function Home() {
           <Plane className="h-6 w-6 text-accent mr-2" />
           <span className="font-headline font-bold text-xl">Trip Autopilot</span>
         </Link>
-        <nav className="ml-auto flex gap-4 sm:gap-6">
+        <nav className="ml-auto flex gap-4 sm:gap-6 items-center">
           <Link className="text-sm font-medium hover:text-accent transition-colors" href="/planner">
             Planner
           </Link>
-          <Link className="text-sm font-medium hover:text-accent transition-colors" href="/dashboard">
-            Dashboard
-          </Link>
+          {isUserLoading ? (
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          ) : user ? (
+            <Link href="/dashboard">
+              <Button variant="ghost" size="sm" className="gap-2">
+                <LayoutDashboard className="h-4 w-4" /> Dashboard
+              </Button>
+            </Link>
+          ) : (
+            <Link href="/login">
+              <Button variant="ghost" size="sm" className="gap-2">
+                <LogIn className="h-4 w-4" /> Sign In
+              </Button>
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -41,7 +58,9 @@ export default function Home() {
                   <Link href="/planner">Start Planning Now</Link>
                 </Button>
                 <Button variant="outline" size="lg" className="rounded-full border-primary text-primary hover:bg-primary/10">
-                  <Link href="/dashboard">View Dashboard</Link>
+                  <Link href={user ? "/dashboard" : "/login"}>
+                    {user ? "View Dashboard" : "Sign In to Save Trips"}
+                  </Link>
                 </Button>
               </div>
             </div>
