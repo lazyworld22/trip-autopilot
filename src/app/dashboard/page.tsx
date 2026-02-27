@@ -5,6 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { 
   Calendar, 
   MapPin, 
   Users, 
@@ -12,19 +19,20 @@ import {
   CloudSun, 
   ArrowRight,
   Plane,
-  Hotel,
-  Activity,
   Train,
   Car,
   Bike,
   Compass,
-  Clock,
   Navigation,
   Sparkles,
   BarChart3,
   BookmarkCheck,
   Wallet,
-  Zap
+  Zap,
+  Info,
+  ShieldCheck,
+  Clock,
+  Star
 } from 'lucide-react';
 import Link from 'next/link';
 import { Bar, BarChart, CartesianGrid, XAxis, Cell } from "recharts";
@@ -44,6 +52,7 @@ const chartConfig = {
 
 export default function DashboardPage() {
   const [trip, setTrip] = useState<any>(null);
+  const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
 
   useEffect(() => {
     const data = localStorage.getItem('currentTrip');
@@ -274,7 +283,11 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {(trip.recommendedPlaces || []).slice(0, 3).map((place: string, i: number) => (
-                <div key={i} className="flex items-center gap-4 group cursor-pointer hover:bg-white/5 p-2 rounded-xl transition-colors">
+                <div 
+                  key={i} 
+                  onClick={() => setSelectedPlace(place)}
+                  className="flex items-center gap-4 group cursor-pointer hover:bg-white/5 p-2 rounded-xl transition-colors"
+                >
                   <img 
                     src={`https://picsum.photos/seed/place-${i}/200/200`} 
                     className="h-14 w-14 rounded-lg object-cover group-hover:scale-105 transition-transform" 
@@ -306,6 +319,80 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Location Info Dialog */}
+      <Dialog open={!!selectedPlace} onOpenChange={(open) => !open && setSelectedPlace(null)}>
+        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[500px] p-0 overflow-hidden">
+          <div className="relative h-48 w-full">
+            <img 
+              src={`https://picsum.photos/seed/${selectedPlace}/800/400`} 
+              alt={selectedPlace || 'Location'} 
+              className="absolute inset-0 w-full h-full object-cover"
+              data-ai-hint="scenic location info"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-background to-transparent" />
+            <div className="absolute bottom-4 left-6">
+              <Badge className="bg-primary text-primary-foreground border-none mb-2">Verified Spot</Badge>
+              <h2 className="text-3xl font-headline font-bold text-white shadow-sm">{selectedPlace}</h2>
+            </div>
+          </div>
+          
+          <div className="p-6 space-y-6">
+            <div className="flex gap-4 items-start">
+              <div className="flex-1 space-y-4">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                  <span className="font-bold text-foreground">4.8</span>
+                  <span>(12k+ reviews)</span>
+                  <span className="mx-2">•</span>
+                  <Clock className="h-4 w-4" />
+                  <span>Open: 9 AM - 7 PM</span>
+                </div>
+                
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {selectedPlace} is one of the most highly recommended destinations in {trip.meta?.destination}. Known for its cultural significance and breathtaking views, it's a must-visit for anyone interested in {trip.meta?.interests?.[0] || 'local culture'}.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-primary/5 border border-primary/10 space-y-1">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Safety Index</p>
+                    <div className="flex items-center gap-2 text-primary">
+                       <ShieldCheck className="h-4 w-4" />
+                       <span className="text-sm font-bold">Excellent</span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-accent/5 border border-accent/10 space-y-1">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Peak Time</p>
+                    <div className="flex items-center gap-2 text-accent">
+                       <Clock className="h-4 w-4" />
+                       <span className="text-sm font-bold">4 PM - 6 PM</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-secondary/50 border border-border flex items-start gap-3">
+                  <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider mb-1">Local Pro Tip</p>
+                    <p className="text-xs text-muted-foreground">Visit early on weekdays to avoid the crowds. Most local vendors here accept digital payments via UPI.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <Button className="flex-1 rounded-xl h-11" variant="default" asChild>
+                <Link href="/dashboard/map">
+                  <Navigation className="h-4 w-4 mr-2" /> Get Directions
+                </Link>
+              </Button>
+              <Button size="icon" variant="outline" className="rounded-xl h-11 w-11" onClick={() => setSelectedPlace(null)}>
+                <ArrowRight className="h-4 w-4 rotate-180" />
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
