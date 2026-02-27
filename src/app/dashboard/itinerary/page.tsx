@@ -29,8 +29,8 @@ export default function ItineraryPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div>
-        <h1 className="text-3xl font-headline font-bold">Trip Itinerary</h1>
-        <p className="text-muted-foreground">Optimized day-by-day travel plan curated by AI.</p>
+        <h1 className="text-3xl font-headline font-bold">Trip Plan</h1>
+        <p className="text-muted-foreground">Optimized day-by-day travel schedule curated by AI.</p>
       </div>
 
       <div className="space-y-8 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-primary before:via-accent before:to-transparent">
@@ -91,7 +91,7 @@ export default function ItineraryPage() {
                       <Banknote className="h-4 w-4" /> Estimated Cost
                     </h4>
                     <p className="text-lg font-bold">₹{day.estimatedDayCost?.toLocaleString() || '4,500'}</p>
-                    <p className="text-xs text-muted-foreground">Includes transport & meals</p>
+                    <p className="text-xs text-muted-foreground">Includes local travel & meals</p>
                   </div>
                 </div>
               </div>

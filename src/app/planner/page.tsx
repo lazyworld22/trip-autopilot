@@ -249,7 +249,7 @@ export default function PlannerPage() {
                   ) : (
                     <>
                       <Sparkles className="mr-2 h-5 w-5" />
-                      Generate AI Itinerary
+                      Generate Travel Plan
                     </>
                   )}
                 </Button>
@@ -260,7 +260,7 @@ export default function PlannerPage() {
       ) : (
         <Card className="glass-morphism border-accent/20">
           <CardHeader>
-            <CardTitle className="font-headline">Voice & Multilingual Input</CardTitle>
+            <CardTitle className="font-headline">Voice & Smart Input</CardTitle>
             <CardDescription>Speak or type your request in any regional language.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -294,7 +294,7 @@ export default function PlannerPage() {
               ) : (
                 <>
                   <Send className="mr-2 h-5 w-5" />
-                  Start Smart AI Planning
+                  Start AI Journey Planning
                 </>
               )}
             </Button>

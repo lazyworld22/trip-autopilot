@@ -1,8 +1,8 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip itineraries with real-time budget auditing and two-slot allocation.
+ * @fileOverview A Genkit flow for generating comprehensive trip plans with real-time budget auditing and two-slot allocation.
  *
- * - generateItinerary - A function that handles the trip itinerary generation process.
+ * - generateItinerary - A function that handles the trip planning process.
  */
 
 import { ai } from '@/ai/genkit';
@@ -18,14 +18,14 @@ const ItineraryGeneratorInputSchema = z.object({
   interests: z.array(z.string()).describe('A list of interests (e.g., food, adventure, nature, nightlife).'),
   transportMode: z.string().describe('The primary mode of transport (e.g., flight, train, car, bike).'),
   startDate: z.string().describe('The start date of the trip in YYYY-MM-DD format.'),
-  language: z.string().optional().default('en').describe('The language in which the itinerary should be generated.'),
+  language: z.string().optional().default('en').describe('The language in which the travel plan should be generated.'),
 });
 export type ItineraryGeneratorInput = z.infer<typeof ItineraryGeneratorInputSchema>;
 
 // Output Schema
 const ItineraryDaySchema = z.object({
   day: z.number().int().min(1).describe('The sequential day number of the trip.'),
-  date: z.string().describe('The date for this day of the itinerary in YYYY-MM-DD format.'),
+  date: z.string().describe('The date for this day of the plan in YYYY-MM-DD format.'),
   weatherForecast: z.string().describe('A short weather forecast for this day.'),
   activities: z.array(z.string()).describe('A list of activities planned for the day.'),
   foodSuggestions: z.array(z.string()).describe('A list of food suggestions or restaurants for the day.'),
@@ -33,7 +33,7 @@ const ItineraryDaySchema = z.object({
 });
 
 const ItineraryGeneratorOutputSchema = z.object({
-  itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
+  itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the travel plan.'),
   totalBookingsCost: z.number().describe('Estimated total cost for major upfront bookings (Transport + Hotel) in INR based on current market rates.'),
   totalDailyExpensesCost: z.number().describe('Total sum of all daily estimated costs (Food + Local Activities) in INR.'),
   overallEstimatedCost: z.number().describe('The grand total estimated cost for the entire trip in INR.'),
@@ -62,7 +62,7 @@ const prompt = ai.definePrompt({
     }))
   })},
   output: { schema: ItineraryGeneratorOutputSchema },
-  prompt: `You are an expert real-time travel auditor and planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
+  prompt: `You are an expert real-time travel auditor and planner. Create an amazing, day-wise trip plan in the language: {{{language}}}.
 
 STRICT TWO-SLOT BUDGET ALLOCATION (INR): 
 The total budget is ₹{{{budget}}} for {{{numberOfPeople}}} people. Divide this into:
@@ -73,7 +73,7 @@ MARKET AUDIT (CRITICAL):
 - Destination is {{{destination}}}.
 - Transport mode is {{{transportMode}}}. 
 - Validate if ₹{{{budget}}} is sufficient. If transport is "flight", ensure "totalBookingsCost" reflects real-world ticket prices for {{{numberOfPeople}}} people. 
-- If the budget is tight for the destination (e.g., Paris or London on a low budget), adjust the hotel quality to "Hostel/Budget" to make it work.
+- If the budget is tight for the destination, adjust the hotel quality to "Budget/Economic" to ensure validity.
 - The grand total (Slot 1 + Slot 2) MUST NOT exceed ₹{{{budget}}}.
 
 User Preferences:

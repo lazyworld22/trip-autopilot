@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -21,7 +20,7 @@ import { ModeToggle } from '@/components/mode-toggle';
 
 const menuItems = [
   { name: 'Overview', icon: LayoutDashboard, href: '/dashboard' },
-  { name: 'Itinerary', icon: CalendarDays, href: '/dashboard/itinerary' },
+  { name: 'Trip Plan', icon: CalendarDays, href: '/dashboard/itinerary' },
   { name: 'Expenses', icon: Wallet, href: '/dashboard/expenses' },
   { name: 'Map & Route', icon: MapIcon, href: '/dashboard/map' },
   { name: 'Bookings', icon: BookmarkCheck, href: '/dashboard/bookings' },
@@ -48,7 +47,9 @@ export default function DashboardSidebar() {
           <Plane className="h-6 w-6 text-accent" />
           <span className="font-headline font-bold text-xl">Autopilot</span>
         </Link>
-        <ModeToggle />
+        <div className="flex items-center gap-2">
+           <ModeToggle />
+        </div>
       </div>
 
       <nav className="flex-1 px-4 space-y-1">
