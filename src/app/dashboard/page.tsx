@@ -16,7 +16,10 @@ import {
   Activity,
   Train,
   Car,
-  Bike
+  Bike,
+  Compass,
+  Clock,
+  Navigation
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -60,113 +63,125 @@ export default function DashboardPage() {
     }
   };
 
-  const getTransportLabel = (mode: string) => {
-    switch (mode?.toLowerCase()) {
-      case 'train': return 'Train';
-      case 'car': return 'Car/Road Trip';
-      case 'bike': return 'Bike';
-      default: return 'Flight';
-    }
-  };
-
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-headline font-bold">Trip to {trip.meta?.destination}</h1>
-          <p className="text-muted-foreground">Detailed overview of your upcoming adventure.</p>
+          <h1 className="text-3xl font-headline font-bold flex items-center gap-3">
+            <span className="bg-primary/10 p-2 rounded-xl text-primary"><Navigation className="h-6 w-6" /></span>
+            Trip to {trip.meta?.destination}
+          </h1>
+          <p className="text-muted-foreground mt-1">Everything you need for your adventure is ready.</p>
         </div>
         <div className="flex gap-2">
-          <Badge variant="outline" className="border-accent text-accent px-4 py-1.5 rounded-full">
+          <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary px-4 py-1.5 rounded-full font-bold">
             <CloudSun className="h-4 w-4 mr-2" />
-            28°C - Sunny
+            28°C Sunny
           </Badge>
-          <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/80 rounded-full">
-            Export PDF
+          <Button variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full shadow-lg shadow-primary/20">
+            Export Itinerary
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="glass-morphism">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-primary/20 rounded-xl">
-              <Calendar className="h-6 w-6 text-primary" />
+      {/* Visual Directions / Route Overview */}
+      <Card className="glass-morphism border-primary/10 overflow-hidden">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-1 md:grid-cols-3">
+            <div className="p-6 md:col-span-2 space-y-6">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Quick Route Overview</h3>
+                <div className="flex items-center justify-between relative px-4">
+                  <div className="absolute top-1/2 left-0 w-full h-0.5 bg-dashed border-t-2 border-dashed border-primary/20 -translate-y-1/2 z-0" />
+                  
+                  <div className="relative z-10 flex flex-col items-center gap-2">
+                    <div className="h-12 w-12 rounded-full bg-background border-2 border-primary flex items-center justify-center shadow-xl">
+                      <MapPin className="h-5 w-5 text-primary" />
+                    </div>
+                    <span className="text-xs font-bold">Origin</span>
+                  </div>
+
+                  <div className="relative z-10 flex flex-col items-center gap-2">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse">
+                      {getTransportIcon(trip.meta?.transportMode)}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground uppercase">{trip.meta?.transportMode || 'Flight'}</span>
+                  </div>
+
+                  <div className="relative z-10 flex flex-col items-center gap-2">
+                    <div className="h-12 w-12 rounded-full bg-primary flex items-center justify-center shadow-xl shadow-primary/40">
+                      <Compass className="h-5 w-5 text-primary-foreground" />
+                    </div>
+                    <span className="text-xs font-bold">{trip.meta?.destination}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Duration</p>
+                  <p className="font-bold text-sm flex items-center gap-1"><Calendar className="h-3 w-3" /> {trip.meta?.numberOfDays} Days</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Budget</p>
+                  <p className="font-bold text-sm flex items-center gap-1"><Banknote className="h-3 w-3" /> ₹{trip.meta?.budget?.toLocaleString()}</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Group Size</p>
+                  <p className="font-bold text-sm flex items-center gap-1"><Users className="h-3 w-3" /> {trip.meta?.numberOfPeople || 1} Person</p>
+                </div>
+                <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Timezone</p>
+                  <p className="font-bold text-sm flex items-center gap-1"><Clock className="h-3 w-3" /> IST (UTC+5:30)</p>
+                </div>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Duration</p>
-              <p className="font-bold">{trip.meta?.numberOfDays} Days</p>
+            <div className="relative h-48 md:h-full">
+              <img 
+                src={`https://picsum.photos/seed/${trip.meta?.destination}/600/400`} 
+                alt={trip.meta?.destination} 
+                className="absolute inset-0 w-full h-full object-cover"
+                data-ai-hint="destination landscape"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-l from-background via-transparent to-transparent" />
             </div>
-          </CardContent>
-        </Card>
-        <Card className="glass-morphism">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-accent/20 rounded-xl">
-              <Banknote className="h-6 w-6 text-accent" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Budget</p>
-              <p className="font-bold">₹{trip.meta?.budget?.toLocaleString()}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="glass-morphism">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-primary/20 rounded-xl">
-              <Users className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Group Size</p>
-              <p className="font-bold">{trip.meta?.numberOfPeople || 1} Person</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="glass-morphism">
-          <CardContent className="p-6 flex items-center gap-4">
-            <div className="p-3 bg-accent/20 rounded-xl">
-              {getTransportIcon(trip.meta?.transportMode)}
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Transport</p>
-              <p className="font-bold capitalize">{trip.meta?.transportMode || 'Flight'}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
-          <Card className="glass-morphism overflow-hidden">
-            <img 
-              src={`https://picsum.photos/seed/${trip.meta?.destination}/800/300`} 
-              alt={trip.meta?.destination} 
-              className="w-full h-48 object-cover opacity-60"
-            />
+          <Card className="glass-morphism border-primary/10">
             <CardHeader>
-              <CardTitle className="font-headline">Travel Plan Summary</CardTitle>
+              <CardTitle className="font-headline flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Plan Highlights
+              </CardTitle>
+              <CardDescription>A simplified summary of your AI-curated journey.</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground leading-relaxed">
-                {trip.overallTravelPlan || "Your agent has created a comprehensive plan focusing on your interests and current weather. Tap into the details below."}
+              <p className="text-muted-foreground leading-relaxed mb-6 italic border-l-4 border-primary/30 pl-4">
+                "{trip.overallTravelPlan || "An optimized plan focusing on your interests and current weather."}"
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
-                <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    {getTransportIcon(trip.meta?.transportMode)} {getTransportLabel(trip.meta?.transportMode)}
-                  </span>
-                  <span className="font-bold text-green-400">Optimized</span>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/5">
+                  <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
+                    <Hotel className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm">Accommodation</h4>
+                    <p className="text-xs text-muted-foreground mt-1">Recommended stays aligned with your budget.</p>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Hotel className="h-3 w-3" /> Hotels
-                  </span>
-                  <span className="font-bold text-accent">Budget Friendly</span>
-                </div>
-                <div className="flex flex-col gap-1 p-4 bg-white/5 rounded-xl border border-white/5">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Activity className="h-3 w-3" /> Activities
-                  </span>
-                  <span className="font-bold">{trip.itinerary?.length ? trip.itinerary.length * 3 : 5}+ Planned</span>
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/5">
+                  <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
+                    <Activity className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm">Activities</h4>
+                    <p className="text-xs text-muted-foreground mt-1">{trip.itinerary?.length ? trip.itinerary.length * 3 : 5}+ items planned across {trip.meta?.numberOfDays} days.</p>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -174,25 +189,32 @@ export default function DashboardPage() {
 
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-headline font-bold">Upcoming Itinerary</h2>
-              <Link href="/dashboard/itinerary" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm">
-                View All <ArrowRight className="h-4 w-4" />
+              <h2 className="text-2xl font-headline font-bold">Daily Breakdown</h2>
+              <Link href="/dashboard/itinerary" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-bold">
+                View Detailed Itinerary <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {trip.itinerary?.slice(0, 2).map((day: any) => (
-                <Card key={day.day} className="glass-morphism">
+                <Card key={day.day} className="glass-morphism border-primary/10 group hover:border-primary/30 transition-all">
                   <CardHeader className="pb-2">
-                    <Badge variant="secondary" className="w-fit">Day {day.day}</Badge>
-                    <CardTitle className="text-lg mt-2">{day.date}</CardTitle>
+                    <div className="flex justify-between items-center">
+                      <Badge variant="secondary" className="bg-primary/10 text-primary border-none">Day {day.day}</Badge>
+                      <span className="text-[10px] text-muted-foreground font-mono">{day.date}</span>
+                    </div>
+                    <CardTitle className="text-lg mt-2 group-hover:text-primary transition-colors">Morning Adventures</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {day.activities.slice(0, 3).map((act: string, i: number) => (
-                      <div key={i} className="flex gap-2 text-sm">
-                        <span className="text-accent font-bold">•</span>
+                    {day.activities.slice(0, 2).map((act: string, i: number) => (
+                      <div key={i} className="flex items-center gap-3 text-sm">
+                        <div className="h-1.5 w-1.5 rounded-full bg-primary" />
                         <span className="text-muted-foreground line-clamp-1">{act}</span>
                       </div>
                     ))}
+                    <div className="pt-2 flex justify-between items-center">
+                       <span className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> 8:00 AM Start</span>
+                       <span className="text-[10px] font-bold text-primary">₹{day.estimatedDayCost?.toLocaleString() || '4,500'}</span>
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -201,32 +223,42 @@ export default function DashboardPage() {
         </div>
 
         <div className="space-y-8">
-          <Card className="glass-morphism">
+          <Card className="glass-morphism border-primary/10">
             <CardHeader>
-              <CardTitle className="text-xl font-headline">Recommended Places</CardTitle>
+              <CardTitle className="text-xl font-headline flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-primary" />
+                Must Visit
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {(trip.recommendedPlaces || []).slice(0, 4).map((place: string, i: number) => (
-                <div key={i} className="flex items-center gap-4 group cursor-pointer">
-                  <img src={`https://picsum.photos/seed/place-${i}/100/100`} className="h-12 w-12 rounded-lg object-cover group-hover:opacity-80 transition-opacity" />
+              {(trip.recommendedPlaces || []).slice(0, 3).map((place: string, i: number) => (
+                <div key={i} className="flex items-center gap-4 group cursor-pointer hover:bg-white/5 p-2 rounded-xl transition-colors">
+                  <img 
+                    src={`https://picsum.photos/seed/place-${i}/200/200`} 
+                    className="h-14 w-14 rounded-lg object-cover group-hover:scale-105 transition-transform" 
+                    data-ai-hint="tourist spot"
+                  />
                   <div className="flex-1">
-                    <p className="font-medium line-clamp-1">{place}</p>
-                    <p className="text-xs text-muted-foreground">Recommended for you</p>
+                    <p className="font-bold text-sm line-clamp-1">{place}</p>
+                    <p className="text-[10px] text-muted-foreground uppercase">Top Rated</p>
                   </div>
-                  <Badge className="bg-primary/20 text-primary border-none text-[10px]">Highly Rated</Badge>
+                  <ArrowRight className="h-4 w-4 text-primary opacity-0 group-hover:opacity-100 transition-all" />
                 </div>
               ))}
             </CardContent>
           </Card>
 
-          <Card className="glass-morphism border-accent/30 bg-accent/5">
+          <Card className="glass-morphism border-primary/30 bg-primary/5 relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+               <Plane className="h-24 w-24 -rotate-12" />
+            </div>
             <CardHeader>
-              <CardTitle className="text-xl font-headline text-accent">Auto Booking Agent</CardTitle>
-              <CardDescription>Simulate the booking of your entire trip with one click.</CardDescription>
+              <CardTitle className="text-xl font-headline text-primary">Booking Agent</CardTitle>
+              <CardDescription>Let our AI agents secure your flights and hotels automatically.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <Button asChild className="w-full bg-accent text-accent-foreground hover:bg-accent/90 rounded-xl">
-                <Link href="/dashboard/bookings">Launch Booking Agent</Link>
+            <CardContent className="relative z-10">
+              <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl shadow-lg shadow-primary/20">
+                <Link href="/dashboard/bookings">Launch Agent</Link>
               </Button>
             </CardContent>
           </Card>

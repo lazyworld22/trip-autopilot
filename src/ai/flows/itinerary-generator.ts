@@ -38,7 +38,7 @@ const ItineraryDaySchema = z.object({
 const ItineraryGeneratorOutputSchema = z.object({
   itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
   overallEstimatedCost: z.number().describe('The total estimated cost for the entire trip in Indian Rupees (INR).'),
-  overallTravelPlan: z.string().describe('A summary of the overall travel plan and recommendations.'),
+  overallTravelPlan: z.string().describe('A VERY CONCISE, one-sentence summary of the overall travel plan.'),
   recommendedPlaces: z.array(z.string()).describe('Additional recommended places not necessarily tied to a specific day.'),
 });
 export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
@@ -68,6 +68,8 @@ const prompt = ai.definePrompt({
 
 STRICT BUDGET ENFORCEMENT: The total budget for the ENTIRE trip is ₹{{{budget}}} for {{{numberOfPeople}}} people. 
 The "overallEstimatedCost" MUST NOT EXCEED ₹{{{budget}}}. If the budget is low, suggest budget-friendly hostels, street food, and free activities.
+
+OVERALL SUMMARY: Provide a VERY CONCISE overall summary (max 20 words) in the "overallTravelPlan" field.
 
 User Preferences:
 Destination: {{{destination}}}
