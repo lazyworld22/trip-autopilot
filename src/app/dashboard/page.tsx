@@ -21,10 +21,12 @@ import {
   Clock,
   Navigation,
   Sparkles,
-  BarChart3
+  BarChart3,
+  BookmarkCheck,
+  Wallet
 } from 'lucide-react';
 import Link from 'next/link';
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, ResponsiveContainer, Cell } from "recharts";
 import {
   ChartConfig,
   ChartContainer,
@@ -79,10 +81,10 @@ export default function DashboardPage() {
     }
   };
 
-  const chartData = trip.itinerary?.map((day: any) => ({
-    day: `Day ${day.day}`,
-    amount: day.estimatedDayCost || 0,
-  })) || [];
+  const budgetSplitData = [
+    { name: 'Bookings', amount: trip.totalBookingsCost || (trip.meta?.budget * 0.6) || 0, color: 'hsl(var(--primary))' },
+    { name: 'Daily Exp', amount: trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4) || 0, color: 'hsl(var(--accent))' },
+  ];
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -92,7 +94,7 @@ export default function DashboardPage() {
             <span className="bg-primary/10 p-2 rounded-xl text-primary"><Navigation className="h-6 w-6" /></span>
             Trip to {trip.meta?.destination}
           </h1>
-          <p className="text-muted-foreground mt-1">Everything you need for your adventure is ready.</p>
+          <p className="text-muted-foreground mt-1">Budget effectively allocated between Bookings and Expenses.</p>
         </div>
         <div className="flex gap-2">
           <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary px-4 py-1.5 rounded-full font-bold">
@@ -103,6 +105,44 @@ export default function DashboardPage() {
             Export Itinerary
           </Button>
         </div>
+      </div>
+
+      {/* Budget Slot Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="glass-morphism border-primary/20 bg-primary/5">
+          <CardContent className="p-6 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
+                <BookmarkCheck className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 1: Bookings</p>
+                <p className="text-2xl font-headline font-bold">₹{(trip.totalBookingsCost || (trip.meta?.budget * 0.6)).toLocaleString()}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <Badge className="bg-primary text-primary-foreground border-none">Upfront</Badge>
+              <p className="text-[10px] text-muted-foreground mt-1">Flights & Stays</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="glass-morphism border-accent/20 bg-accent/5">
+          <CardContent className="p-6 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-accent/20 flex items-center justify-center text-accent">
+                <Wallet className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 2: Daily Expenses</p>
+                <p className="text-2xl font-headline font-bold">₹{(trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4)).toLocaleString()}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <Badge variant="outline" className="border-accent text-accent">On-the-go</Badge>
+              <p className="text-[10px] text-muted-foreground mt-1">Food & Local</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="glass-morphism border-primary/10 overflow-hidden">
@@ -143,7 +183,7 @@ export default function DashboardPage() {
                   <p className="font-bold text-sm flex items-center gap-1"><Calendar className="h-3 w-3" /> {trip.meta?.numberOfDays} Days</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Budget</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Total Budget</p>
                   <p className="font-bold text-sm flex items-center gap-1"><Banknote className="h-3 w-3" /> ₹{trip.meta?.budget?.toLocaleString()}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
@@ -191,7 +231,7 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <h4 className="font-bold text-sm">Accommodation</h4>
-                    <p className="text-xs text-muted-foreground mt-1">Recommended stays aligned with your budget.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Recommended stays aligned with your budget slot.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/5">
@@ -211,64 +251,30 @@ export default function DashboardPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-primary" />
-                Trip Cost Distribution
+                Budget Allocation
               </CardTitle>
-              <CardDescription>Estimated costs per day</CardDescription>
+              <CardDescription>Comparison between Upfront Bookings and Daily Expenses</CardDescription>
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfig} className="h-[250px] w-full">
-                <BarChart data={chartData}>
+                <BarChart data={budgetSplitData}>
                   <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.1} />
                   <XAxis
-                    dataKey="day"
+                    dataKey="name"
                     tickLine={false}
                     tickMargin={10}
                     axisLine={false}
                   />
                   <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                  <Bar 
-                    dataKey="amount" 
-                    fill="var(--color-amount)" 
-                    radius={4} 
-                  />
+                  <Bar dataKey="amount" radius={8} barSize={60}>
+                    {budgetSplitData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ChartContainer>
             </CardContent>
           </Card>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-headline font-bold">Daily Breakdown</h2>
-              <Link href="/dashboard/itinerary" className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-bold">
-                View Detailed Itinerary <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {trip.itinerary?.slice(0, 2).map((day: any) => (
-                <Card key={day.day} className="glass-morphism border-primary/10 group hover:border-primary/30 transition-all">
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-center">
-                      <Badge variant="secondary" className="bg-primary/10 text-primary border-none">Day {day.day}</Badge>
-                      <span className="text-[10px] text-muted-foreground font-mono">{day.date}</span>
-                    </div>
-                    <CardTitle className="text-lg mt-2 group-hover:text-primary transition-colors">Morning Adventures</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {day.activities.slice(0, 2).map((act: string, i: number) => (
-                      <div key={i} className="flex items-center gap-3 text-sm">
-                        <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                        <span className="text-muted-foreground line-clamp-1">{act}</span>
-                      </div>
-                    ))}
-                    <div className="pt-2 flex justify-between items-center">
-                       <span className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> 8:00 AM Start</span>
-                       <span className="text-[10px] font-bold text-primary">₹{day.estimatedDayCost?.toLocaleString() || '4,500'}</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
         </div>
 
         <div className="space-y-8">

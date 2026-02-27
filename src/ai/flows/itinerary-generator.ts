@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement.
+ * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement and category separation.
  *
  * - generateItinerary - A function that handles the trip itinerary generation process.
  * - ItineraryGeneratorInput - The input type for the generateItinerary function.
@@ -32,12 +32,14 @@ const ItineraryDaySchema = z.object({
   activities: z.array(z.string()).describe('A list of activities planned for the day.'),
   places: z.array(z.string()).describe('A list of recommended places to visit for the day.'),
   foodSuggestions: z.array(z.string()).describe('A list of food suggestions or restaurants for the day.'),
-  estimatedDayCost: z.number().describe('The estimated cost for this specific day in Indian Rupees (INR).'),
+  estimatedDayCost: z.number().describe('The estimated cost for local activities and food for ALL travelers on this specific day in Indian Rupees (INR).'),
 });
 
 const ItineraryGeneratorOutputSchema = z.object({
   itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
-  overallEstimatedCost: z.number().describe('The total estimated cost for the entire trip in Indian Rupees (INR).'),
+  totalBookingsCost: z.number().describe('Estimated total cost for major bookings (Transport + Hotel) in INR.'),
+  totalDailyExpensesCost: z.number().describe('Total sum of all daily estimated costs (Food + Local Activities) in INR.'),
+  overallEstimatedCost: z.number().describe('The grand total estimated cost for the entire trip in Indian Rupees (INR).'),
   overallTravelPlan: z.string().describe('A VERY CONCISE, one-sentence summary of the overall travel plan.'),
   recommendedPlaces: z.array(z.string()).describe('Additional recommended places not necessarily tied to a specific day.'),
 });
@@ -67,11 +69,11 @@ const prompt = ai.definePrompt({
   prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
 STRICT BUDGET ENFORCEMENT: The total budget for the ENTIRE trip is ₹{{{budget}}} for {{{numberOfPeople}}} people. 
-The "overallEstimatedCost" (the sum of all daily costs) MUST NOT EXCEED ₹{{{budget}}}. This is a hard limit.
-If the budget is low, prioritize free activities, street food, and budget hostels.
+You must separate the budget into TWO SLOTS:
+1. Bookings: Major upfront costs (Round-trip transport + Hotel stay for all days).
+2. Daily Expenses: Local activities, food, and local commute for each day.
 
-Daily Cost Calculation:
-For each day, the "estimatedDayCost" should include food, local transport, and activity fees for ALL {{{numberOfPeople}}} people.
+The "overallEstimatedCost" (totalBookingsCost + totalDailyExpensesCost) MUST NOT EXCEED ₹{{{budget}}}.
 
 User Preferences:
 Destination: {{{destination}}}
@@ -87,7 +89,7 @@ Weather Forecasts:
 - {{{this.date}}}: {{{this.forecast}}}
 {{/each}}
 
-Generate a detailed itinerary ensuring the sum of all estimatedDayCost fields plus any significant arrival/departure costs is <= ₹{{{budget}}}.`,
+Ensure the breakdown is realistic for the market and strictly within the ₹{{{budget}}} limit.`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(
