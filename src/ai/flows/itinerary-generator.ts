@@ -1,28 +1,17 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip plans with real-time budget auditing and two-slot allocation.
+ * @fileOverview A Genkit flow for generating and re-planning comprehensive trip plans.
  *
- * - generateItinerary - A function that handles the trip planning process.
+ * - generateItinerary - Handles initial trip planning.
+ * - rePlanItinerary - Handles modifications to an existing trip plan.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { addDays, format } from 'date-fns';
 
-// Input Schema
-const ItineraryGeneratorInputSchema = z.object({
-  destination: z.string().describe('The travel destination.'),
-  numberOfDays: z.number().int().min(1).describe('The duration of the trip in days.'),
-  budget: z.number().min(0).describe('The total budget for the entire trip in Indian Rupees (INR).'),
-  numberOfPeople: z.number().int().min(1).describe('The number of people traveling.'),
-  interests: z.array(z.string()).describe('A list of interests (e.g., food, adventure, nature, nightlife).'),
-  transportMode: z.string().describe('The primary mode of transport (e.g., flight, train, car, bike).'),
-  startDate: z.string().describe('The start date of the trip in YYYY-MM-DD format.'),
-  language: z.string().optional().default('en').describe('The language in which the travel plan should be generated.'),
-});
-export type ItineraryGeneratorInput = z.infer<typeof ItineraryGeneratorInputSchema>;
+// --- Shared Schemas ---
 
-// Output Schema
 const ItineraryDaySchema = z.object({
   day: z.number().int().min(1).describe('The sequential day number of the trip.'),
   date: z.string().describe('The date for this day of the plan in YYYY-MM-DD format.'),
@@ -44,17 +33,22 @@ const ItineraryGeneratorOutputSchema = z.object({
   seasonalSummary: z.string().describe('A brief summary of the current season at the destination (e.g., "Peak summer: expect high crowds and clear skies").'),
   weatherOutlook: z.string().describe('A consolidated weather outlook for the entire trip duration.'),
 });
-export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
-// Helper function to simulate weather.
-function simulateWeatherForecast(date: Date, destination: string): string {
-  const month = date.getMonth();
-  if (destination.toLowerCase().includes('beach')) {
-    if (month >= 5 && month <= 9) return `Sunny 32°C. Perfect for beaches.`;
-    return `Mild 24°C, some clouds.`;
-  }
-  return `Pleasant 26°C, partly cloudy.`;
-}
+// --- Initial Generation Flow ---
+
+const ItineraryGeneratorInputSchema = z.object({
+  destination: z.string().describe('The travel destination.'),
+  numberOfDays: z.number().int().min(1).describe('The duration of the trip in days.'),
+  budget: z.number().min(0).describe('The total budget for the entire trip in Indian Rupees (INR).'),
+  numberOfPeople: z.number().int().min(1).describe('The number of people traveling.'),
+  interests: z.array(z.string()).describe('A list of interests (e.g., food, adventure, nature, nightlife).'),
+  transportMode: z.string().describe('The primary mode of transport (e.g., flight, train, car, bike).'),
+  startDate: z.string().describe('The start date of the trip in YYYY-MM-DD format.'),
+  language: z.string().optional().default('en').describe('The language in which the travel plan should be generated.'),
+});
+
+export type ItineraryGeneratorInput = z.infer<typeof ItineraryGeneratorInputSchema>;
+export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
 const prompt = ai.definePrompt({
   name: 'itineraryGeneratorPrompt',
@@ -97,28 +91,70 @@ Weather Forecasts:
 {{/each}}`,
 });
 
-const itineraryGeneratorFlow = ai.defineFlow(
-  {
-    name: 'itineraryGeneratorFlow',
-    inputSchema: ItineraryGeneratorInputSchema,
-    outputSchema: ItineraryGeneratorOutputSchema,
-  },
-  async (input) => {
-    const parsedStartDate = new Date(input.startDate);
-    const dailyWeatherForecasts = [];
-
-    for (let i = 0; i < input.numberOfDays; i++) {
-      const currentDate = addDays(parsedStartDate, i);
-      const formattedDate = format(currentDate, 'yyyy-MM-dd');
-      const forecast = simulateWeatherForecast(currentDate, input.destination);
-      dailyWeatherForecasts.push({ date: formattedDate, forecast });
-    }
-
-    const { output } = await prompt({ ...input, dailyWeatherForecasts });
-    return output!;
-  }
-);
-
 export async function generateItinerary(input: ItineraryGeneratorInput): Promise<ItineraryGeneratorOutput> {
-  return itineraryGeneratorFlow(input);
+  const parsedStartDate = new Date(input.startDate);
+  const dailyWeatherForecasts = [];
+
+  for (let i = 0; i < input.numberOfDays; i++) {
+    const currentDate = addDays(parsedStartDate, i);
+    const formattedDate = format(currentDate, 'yyyy-MM-dd');
+    const forecast = simulateWeatherForecast(currentDate, input.destination);
+    dailyWeatherForecasts.push({ date: formattedDate, forecast });
+  }
+
+  const { output } = await prompt({ ...input, dailyWeatherForecasts });
+  return output!;
+}
+
+// --- Re-planning Flow ---
+
+const RePlanInputSchema = z.object({
+  currentTrip: z.any().describe('The current trip plan object.'),
+  changeRequest: z.string().describe('The user\'s request for a change or addition.'),
+  language: z.string().optional().default('en').describe('The language for the output.'),
+});
+export type RePlanInput = z.infer<typeof RePlanInputSchema>;
+
+const rePlanPrompt = ai.definePrompt({
+  name: 'rePlanPrompt',
+  input: { schema: RePlanInputSchema },
+  output: { schema: ItineraryGeneratorOutputSchema },
+  prompt: `You are an expert travel auditor and re-planner. 
+
+The user has an existing travel plan for {{{currentTrip.meta.destination}}}.
+Current Plan Summary: {{{currentTrip.overallTravelPlan}}}
+Total Budget: ₹{{{currentTrip.meta.budget}}}
+Transport: {{{currentTrip.meta.transportMode}}}
+
+The user wants to make the following change or addition:
+"{{{changeRequest}}}"
+
+Your task is to regenerate the entire day-wise trip plan incorporating this change. 
+CRITICAL REQUIREMENTS:
+1. STRICT BUDGET ADHERENCE: The new total cost (Slot 1 + Slot 2) MUST stay within the original budget of ₹{{{currentTrip.meta.budget}}}.
+2. MAINTAIN CONTINUITY: Keep as much of the original plan as possible, but adjust the specific day(s) or surrounding activities to accommodate the request.
+3. MARKET AUDIT: Re-validate that the new plan remains realistic for {{{currentTrip.meta.transportMode}}} to {{{currentTrip.meta.destination}}}.
+4. Provide output in: {{{language}}}.
+
+Current Itinerary Context:
+{{#each currentTrip.itinerary}}
+Day {{this.day}} ({{this.date}}): {{this.theme}}
+Activities: {{#each this.activities}}- {{this}} {{/each}}
+{{/each}}`,
+});
+
+export async function rePlanItinerary(input: RePlanInput): Promise<ItineraryGeneratorOutput> {
+  const { output } = await rePlanPrompt(input);
+  return output!;
+}
+
+// --- Helpers ---
+
+function simulateWeatherForecast(date: Date, destination: string): string {
+  const month = date.getMonth();
+  if (destination.toLowerCase().includes('beach')) {
+    if (month >= 5 && month <= 9) return `Sunny 32°C. Perfect for beaches.`;
+    return `Mild 24°C, some clouds.`;
+  }
+  return `Pleasant 26°C, partly cloudy.`;
 }

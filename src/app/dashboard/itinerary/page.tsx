@@ -1,15 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import {
   CloudSun,
   Utensils,
@@ -21,11 +31,19 @@ import {
   Zap,
   Info,
   MapPin,
+  RefreshCw,
+  Loader2,
   ChevronRight
 } from 'lucide-react';
+import { rePlanItinerary } from '@/ai/flows/itinerary-generator';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ItineraryPage() {
   const [trip, setTrip] = useState<any>(null);
+  const [isRePlanning, setIsRePlanning] = useState(false);
+  const [rePlanOpen, setRePlanOpen] = useState(false);
+  const [changeRequest, setChangeRequest] = useState('');
+  const { toast } = useToast();
 
   useEffect(() => {
     const data = localStorage.getItem('currentTrip');
@@ -33,6 +51,40 @@ export default function ItineraryPage() {
       setTrip(JSON.parse(data));
     }
   }, []);
+
+  const handleRePlan = async () => {
+    if (!changeRequest.trim()) return;
+    
+    setIsRePlanning(true);
+    setRePlanOpen(false);
+
+    try {
+      const result = await rePlanItinerary({
+        currentTrip: trip,
+        changeRequest: changeRequest,
+        language: trip.meta?.language || 'en'
+      });
+
+      const updatedTrip = { ...result, meta: trip.meta };
+      setTrip(updatedTrip);
+      localStorage.setItem('currentTrip', JSON.stringify(updatedTrip));
+      
+      toast({
+        title: "Trip Re-planned!",
+        description: "Your trip has been updated with your requested changes.",
+      });
+      setChangeRequest('');
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: "destructive",
+        title: "Re-plan Failed",
+        description: "Could not update your trip. Please try again.",
+      });
+    } finally {
+      setIsRePlanning(false);
+    }
+  };
 
   if (!trip) return (
     <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8 border-2 border-dashed border-primary/20 rounded-3xl">
@@ -53,14 +105,29 @@ export default function ItineraryPage() {
           <h1 className="text-4xl font-headline font-bold">Trip Plan for {trip.meta?.destination}</h1>
           <p className="text-muted-foreground text-lg">A day-wise overview of your journey.</p>
         </div>
-        <div className="bg-card/50 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex items-center gap-4 shadow-xl">
-          <div className="h-10 w-10 rounded-full bg-accent/20 flex items-center justify-center text-accent">
-            <Banknote className="h-5 w-5" />
+        <div className="flex flex-col gap-3">
+          <div className="bg-card/50 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex items-center gap-4 shadow-xl">
+            <div className="h-10 w-10 rounded-full bg-accent/20 flex items-center justify-center text-accent">
+              <Banknote className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[10px] uppercase font-bold text-muted-foreground">Total Budget</p>
+              <p className="text-xl font-headline font-bold text-primary">₹{trip.meta?.budget?.toLocaleString()}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold text-muted-foreground">Total Budget</p>
-            <p className="text-xl font-headline font-bold text-primary">₹{trip.meta?.budget?.toLocaleString()}</p>
-          </div>
+          <Button 
+            onClick={() => setRePlanOpen(true)}
+            variant="outline" 
+            disabled={isRePlanning}
+            className="rounded-full border-primary/30 hover:bg-primary/5 gap-2 h-10"
+          >
+            {isRePlanning ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            {isRePlanning ? "Agent Re-planning..." : "Modify Plan"}
+          </Button>
         </div>
       </div>
 
@@ -165,6 +232,38 @@ export default function ItineraryPage() {
           </div>
         </Card>
       </div>
+
+      {/* Re-planning Dialog */}
+      <Dialog open={rePlanOpen} onOpenChange={setRePlanOpen}>
+        <DialogContent className="glass-morphism border-primary/20 sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-2xl font-headline font-bold">
+              <RefreshCw className="h-6 w-6 text-primary" /> Modify Trip Plan
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Describe the sudden change or addition you'd like to make to your plan. Our AI agent will audit the costs and re-allocate your budget pools.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Textarea
+              placeholder="e.g. Add a visit to the local museum on Day 2, or make Day 3 focused on relaxation."
+              value={changeRequest}
+              onChange={(e) => setChangeRequest(e.target.value)}
+              className="min-h-[120px] bg-background/50 border-primary/10 rounded-xl"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRePlanOpen(false)} className="rounded-xl">Cancel</Button>
+            <Button 
+              onClick={handleRePlan} 
+              disabled={!changeRequest.trim()}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl px-6"
+            >
+              Update Journey
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
