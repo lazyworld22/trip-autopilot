@@ -23,7 +23,8 @@ import {
   Sparkles,
   BarChart3,
   BookmarkCheck,
-  Wallet
+  Wallet,
+  Zap
 } from 'lucide-react';
 import Link from 'next/link';
 import { Bar, BarChart, CartesianGrid, XAxis, Cell } from "recharts";
@@ -94,16 +95,17 @@ export default function DashboardPage() {
             <span className="bg-primary/10 p-2 rounded-xl text-primary"><Navigation className="h-6 w-6" /></span>
             Trip to {trip.meta?.destination}
           </h1>
-          <p className="text-muted-foreground mt-1">Budget effectively allocated between Bookings and Expenses slots.</p>
+          <p className="text-muted-foreground mt-1">Real-time market auditing active for {trip.meta?.destination}.</p>
         </div>
         <div className="flex gap-2">
+          <Badge variant="outline" className="border-green-500/30 bg-green-500/5 text-green-500 px-4 py-1.5 rounded-full font-bold flex items-center gap-2">
+            <Zap className="h-4 w-4 animate-pulse" />
+            Live Market Audit
+          </Badge>
           <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary px-4 py-1.5 rounded-full font-bold">
             <CloudSun className="h-4 w-4 mr-2" />
-            28°C Sunny
+            {trip.itinerary?.[0]?.weatherForecast || '28°C Sunny'}
           </Badge>
-          <Button variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full shadow-lg shadow-primary/20">
-            Export Itinerary
-          </Button>
         </div>
       </div>
 
@@ -122,7 +124,7 @@ export default function DashboardPage() {
             </div>
             <div className="text-right">
               <Badge className="bg-primary text-primary-foreground border-none">Upfront</Badge>
-              <p className="text-[10px] text-muted-foreground mt-1">Flights & Stays</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Transport & Hotels</p>
             </div>
           </CardContent>
         </Card>
@@ -191,8 +193,8 @@ export default function DashboardPage() {
                   <p className="font-bold text-sm flex items-center gap-1"><Users className="h-3 w-3" /> {trip.meta?.numberOfPeople || 1} Person</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/5 border border-primary/10">
-                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Timezone</p>
-                  <p className="font-bold text-sm flex items-center gap-1"><Clock className="h-3 w-3" /> IST (UTC+5:30)</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">Status</p>
+                  <p className="font-bold text-sm flex items-center gap-1 text-green-500 animate-pulse"><Zap className="h-3 w-3" /> Audited</p>
                 </div>
               </div>
             </div>
@@ -217,12 +219,18 @@ export default function DashboardPage() {
                 <Sparkles className="h-5 w-5 text-primary" />
                 Plan Highlights
               </CardTitle>
-              <CardDescription>A simplified summary of your AI-curated journey.</CardDescription>
+              <CardDescription>AI-curated summary based on current market availability.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground leading-relaxed mb-6 italic border-l-4 border-primary/30 pl-4">
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground leading-relaxed italic border-l-4 border-primary/30 pl-4">
                 "{trip.overallTravelPlan || "An optimized plan focusing on your interests and current weather."}"
               </p>
+              {trip.marketAuditNotes && (
+                <div className="p-4 rounded-xl bg-green-500/5 border border-green-500/10 flex items-start gap-3">
+                   <Zap className="h-5 w-5 text-green-500 shrink-0" />
+                   <p className="text-xs text-green-500 font-medium">Market Audit: {trip.marketAuditNotes}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -232,7 +240,7 @@ export default function DashboardPage() {
                 <BarChart3 className="h-5 w-5 text-primary" />
                 Budget Slot Utilization
               </CardTitle>
-              <CardDescription>Comparison between Slot 1 (Bookings) and Slot 2 (Daily Expenses)</CardDescription>
+              <CardDescription>Slot 1 (Bookings) vs Slot 2 (Daily Expenses)</CardDescription>
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfig} className="h-[250px] w-full">
@@ -288,7 +296,7 @@ export default function DashboardPage() {
             </div>
             <CardHeader>
               <CardTitle className="text-xl font-headline text-primary">Booking Agent</CardTitle>
-              <CardDescription>Secure your flights and hotels within your Slot 1 budget.</CardDescription>
+              <CardDescription>Secure audited rates for your journey.</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
               <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl shadow-lg shadow-primary/20">

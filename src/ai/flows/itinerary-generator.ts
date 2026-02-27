@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement and two-slot allocation.
+ * @fileOverview A Genkit flow for generating comprehensive trip itineraries with real-time budget auditing and two-slot allocation.
  *
  * - generateItinerary - A function that handles the trip itinerary generation process.
  */
@@ -34,11 +34,12 @@ const ItineraryDaySchema = z.object({
 
 const ItineraryGeneratorOutputSchema = z.object({
   itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
-  totalBookingsCost: z.number().describe('Estimated total cost for major upfront bookings (Transport + Hotel) in INR.'),
+  totalBookingsCost: z.number().describe('Estimated total cost for major upfront bookings (Transport + Hotel) in INR based on current market rates.'),
   totalDailyExpensesCost: z.number().describe('Total sum of all daily estimated costs (Food + Local Activities) in INR.'),
   overallEstimatedCost: z.number().describe('The grand total estimated cost for the entire trip in INR.'),
   overallTravelPlan: z.string().describe('A VERY CONCISE, one-sentence summary of the overall travel plan.'),
   recommendedPlaces: z.array(z.string()).describe('Additional recommended places.'),
+  marketAuditNotes: z.string().describe('A brief note about current market conditions for this destination/transport (e.g., "Peak season flight prices accounted for").'),
 });
 export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
@@ -61,16 +62,18 @@ const prompt = ai.definePrompt({
     }))
   })},
   output: { schema: ItineraryGeneratorOutputSchema },
-  prompt: `You are an expert travel auditor and planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
+  prompt: `You are an expert real-time travel auditor and planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
-STRICT TWO-SLOT BUDGET ALLOCATION: 
+STRICT TWO-SLOT BUDGET ALLOCATION (INR): 
 The total budget is ₹{{{budget}}} for {{{numberOfPeople}}} people. Divide this into:
-1. SLOT 1: BOOKINGS (Round-trip transport + Hotel stay).
+1. SLOT 1: BOOKINGS (Round-trip transport + Hotel stay). Use current MARKET REALITY for {{{transportMode}}} to {{{destination}}}.
 2. SLOT 2: DAILY EXPENSES (Local food, activities, local commute).
 
-VALIDATE TRANSPORT MODE: 
-Transport mode is {{{transportMode}}}. Ensure the "totalBookingsCost" is realistic for {{{transportMode}}} to {{{destination}}}. 
-- If budget is too low for flights, choose extreme budget stays or inform the user in the summary.
+MARKET AUDIT (CRITICAL):
+- Destination is {{{destination}}}.
+- Transport mode is {{{transportMode}}}. 
+- Validate if ₹{{{budget}}} is sufficient. If transport is "flight", ensure "totalBookingsCost" reflects real-world ticket prices for {{{numberOfPeople}}} people. 
+- If the budget is tight for the destination (e.g., Paris or London on a low budget), adjust the hotel quality to "Hostel/Budget" to make it work.
 - The grand total (Slot 1 + Slot 2) MUST NOT exceed ₹{{{budget}}}.
 
 User Preferences:
