@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * TRIP AUTOPILOT SECURITY RULES
+     *
+     * CORE PHILOSOPHY:
+     * This ruleset enforces a strict User-Ownership model. Access to data is tied directly to the 
+     * user's authentication UID. We use a hierarchical data structure to ensure that data 
+     * belonging to one user is physically and logically separated from another.
+     *
+     * DATA STRUCTURE:
+     * All application data is nested under the `/users/{userId}` path. This includes user 
+     * profiles, preferences, trips, and all nested trip details (itineraries, activities, 
+     * expenses, and bookings).
+     *
+     * KEY SECURITY DECISIONS:
+     * 1. Private by Default: No data is publicly readable or writable.
+     * 2. Path-Based Authorization: We rely on the {userId} parameter in the Firestore path to 
+     *    authorize access, cross-referencing it with the `request.auth.uid`.
+     * 3. Denormalization for Performance: Relational fields like `userId` and `tripId` are 
+     *    enforced on document creation and made immutable on update. This ensures "Authorization 
+     *    Independence," allowing rules to run without costly `get()` lookups.
+     * 4. Prototyping Flexibility: While ownership is strictly enforced, the specific data types 
+     *    and shapes of content fields are not validated to allow for rapid schema iteration.
+     */
+
+    // --- Helper Functions ---
+
+    /** @description Checks if the request is from a signed-in user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the authenticated user matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Checks ownership and ensures the document exists for destructive operations. */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the User profile document.
+     * @path /users/{userId}
+     * @allow (create) User 'abc' creating document '/users/abc' where data.id == 'abc'.
+     * @deny (read) User 'abc' attempting to read '/users/xyz'.
+     * @principle Validates that the user can only manage their own profile and ensures path-to-ID consistency.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for user-specific preferences.
+       * @path /users/{userId}/preferences/{preferenceId}
+       * @allow (list) User 'abc' listing their own preferences.
+       * @deny (create) User 'abc' creating a preference with userId 'xyz'.
+       * @principle Enforces ownership and relational integrity via denormalized userId.
+       */
+      match /preferences/{preferenceId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Rules for trip plans.
+       * @path /users/{userId}/trips/{tripId}
+       * @allow (update) User 'abc' updating their own trip document.
+       * @deny (delete) User 'abc' attempting to delete User 'xyz's trip.
+       * @principle Ensures trip data is only accessible to the authenticated owner.
+       */
+      match /trips/{tripId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Rules for itinerary days within a trip.
+         * @path /users/{userId}/trips/{tripId}/itineraryDays/{itineraryDayId}
+         * @allow (create) User 'abc' adding a day to their trip 'trip123' with correct internal IDs.
+         * @deny (update) User 'abc' attempting to change the tripId of an existing day.
+         * @principle Enforces hierarchical ownership and immutable relational links.
+         */
+        match /itineraryDays/{itineraryDayId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.tripId == tripId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.tripId == resource.data.tripId;
+          allow delete: if isExistingOwner(userId);
+
+          /**
+           * @description Rules for activities within an itinerary day.
+           * @path /users/{userId}/trips/{tripId}/itineraryDays/{itineraryDayId}/activities/{activityId}
+           * @allow (get) User 'abc' fetching an activity in their own trip.
+           * @deny (create) User 'abc' creating an activity linked to a different dayId than the path.
+           * @principle Deep hierarchical protection with multi-level relational validation.
+           */
+          match /activities/{activityId} {
+            allow get: if isOwner(userId);
+            allow list: if isOwner(userId);
+            allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.itineraryDayId == itineraryDayId;
+            allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.itineraryDayId == resource.data.itineraryDayId;
+            allow delete: if isExistingOwner(userId);
+          }
+        }
+
+        /**
+         * @description Rules for expenses associated with a trip.
+         * @path /users/{userId}/trips/{tripId}/expenses/{expenseId}
+         * @allow (create) User 'abc' logging an expense for their trip.
+         * @deny (list) Anonymous user attempting to list expenses.
+         * @principle Maintains private access to financial trip data.
+         */
+        match /expenses/{expenseId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.tripId == tripId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.tripId == resource.data.tripId;
+          allow delete: if isExistingOwner(userId);
+        }
+
+        /**
+         * @description Rules for simulated bookings.
+         * @path /users/{userId}/trips/{tripId}/bookings/{bookingId}
+         * @allow (delete) User 'abc' removing a booking from their trip.
+         * @deny (create) User 'abc' creating a booking with a mismatched userId.
+         * @principle Protects booking confirmations and related JSON metadata.
+         */
+        match /bookings/{bookingId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.tripId == tripId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.tripId == resource.data.tripId;
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+  }
+}
