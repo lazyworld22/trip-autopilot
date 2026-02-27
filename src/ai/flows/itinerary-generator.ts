@@ -1,10 +1,8 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement and category separation.
+ * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement and two-slot allocation.
  *
  * - generateItinerary - A function that handles the trip itinerary generation process.
- * - ItineraryGeneratorInput - The input type for the generateItinerary function.
- * - ItineraryGeneratorOutput - The return type for the generateItinerary function.
  */
 
 import { ai } from '@/ai/genkit';
@@ -30,31 +28,28 @@ const ItineraryDaySchema = z.object({
   date: z.string().describe('The date for this day of the itinerary in YYYY-MM-DD format.'),
   weatherForecast: z.string().describe('A short weather forecast for this day.'),
   activities: z.array(z.string()).describe('A list of activities planned for the day.'),
-  places: z.array(z.string()).describe('A list of recommended places to visit for the day.'),
   foodSuggestions: z.array(z.string()).describe('A list of food suggestions or restaurants for the day.'),
-  estimatedDayCost: z.number().describe('The estimated cost for local activities and food for ALL travelers on this specific day in Indian Rupees (INR).'),
+  estimatedDayCost: z.number().describe('The estimated cost for local activities and food for ALL travelers on this specific day in INR.'),
 });
 
 const ItineraryGeneratorOutputSchema = z.object({
   itinerary: z.array(ItineraryDaySchema).describe('A day-wise breakdown of the trip.'),
-  totalBookingsCost: z.number().describe('Estimated total cost for major bookings (Transport + Hotel) in INR.'),
+  totalBookingsCost: z.number().describe('Estimated total cost for major upfront bookings (Transport + Hotel) in INR.'),
   totalDailyExpensesCost: z.number().describe('Total sum of all daily estimated costs (Food + Local Activities) in INR.'),
-  overallEstimatedCost: z.number().describe('The grand total estimated cost for the entire trip in Indian Rupees (INR).'),
+  overallEstimatedCost: z.number().describe('The grand total estimated cost for the entire trip in INR.'),
   overallTravelPlan: z.string().describe('A VERY CONCISE, one-sentence summary of the overall travel plan.'),
-  recommendedPlaces: z.array(z.string()).describe('Additional recommended places not necessarily tied to a specific day.'),
+  recommendedPlaces: z.array(z.string()).describe('Additional recommended places.'),
 });
 export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
 // Helper function to simulate weather.
 function simulateWeatherForecast(date: Date, destination: string): string {
   const month = date.getMonth();
-  if (destination.toLowerCase().includes('beach') || destination.toLowerCase().includes('coast')) {
-    if (month >= 5 && month <= 9) return `Sunny with a high of 32°C. Perfect for beaches!`;
-    return `Mild with some clouds, around 24°C.`;
+  if (destination.toLowerCase().includes('beach')) {
+    if (month >= 5 && month <= 9) return `Sunny 32°C. Perfect for beaches.`;
+    return `Mild 24°C, some clouds.`;
   }
-  if (month >= 5 && month <= 7) return `Warm and sunny, high 35°C.`;
-  if (month >= 0 && month <= 2) return `Pleasant, around 18°C.`;
-  return `Pleasant, partly cloudy, high 26°C.`;
+  return `Pleasant 26°C, partly cloudy.`;
 }
 
 const prompt = ai.definePrompt({
@@ -66,30 +61,30 @@ const prompt = ai.definePrompt({
     }))
   })},
   output: { schema: ItineraryGeneratorOutputSchema },
-  prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
+  prompt: `You are an expert travel auditor and planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
-STRICT BUDGET ENFORCEMENT: The total budget for the ENTIRE trip is ₹{{{budget}}} for {{{numberOfPeople}}} people. 
-You must separate the budget into TWO SLOTS:
-1. Bookings: Major upfront costs (Round-trip transport + Hotel stay for all days).
-2. Daily Expenses: Local activities, food, and local commute for each day.
+STRICT TWO-SLOT BUDGET ALLOCATION: 
+The total budget is ₹{{{budget}}} for {{{numberOfPeople}}} people. Divide this into:
+1. SLOT 1: BOOKINGS (Round-trip transport + Hotel stay).
+2. SLOT 2: DAILY EXPENSES (Local food, activities, local commute).
 
-The "overallEstimatedCost" (totalBookingsCost + totalDailyExpensesCost) MUST NOT EXCEED ₹{{{budget}}}.
+VALIDATE TRANSPORT MODE: 
+Transport mode is {{{transportMode}}}. Ensure the "totalBookingsCost" is realistic for {{{transportMode}}} to {{{destination}}}. 
+- If budget is too low for flights, choose extreme budget stays or inform the user in the summary.
+- The grand total (Slot 1 + Slot 2) MUST NOT exceed ₹{{{budget}}}.
 
 User Preferences:
 Destination: {{{destination}}}
 Days: {{{numberOfDays}}}
-Budget: ₹{{{budget}}} (Total Hard Limit)
+Budget: ₹{{{budget}}}
 People: {{{numberOfPeople}}}
 Interests: {{#each interests}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 Transport: {{{transportMode}}}
-Start Date: {{{startDate}}}
 
 Weather Forecasts:
 {{#each dailyWeatherForecasts}}
 - {{{this.date}}}: {{{this.forecast}}}
-{{/each}}
-
-Ensure the breakdown is realistic for the market and strictly within the ₹{{{budget}}} limit.`,
+{{/each}}`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(

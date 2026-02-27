@@ -26,7 +26,7 @@ import {
   Wallet
 } from 'lucide-react';
 import Link from 'next/link';
-import { Bar, BarChart, CartesianGrid, XAxis, ResponsiveContainer, Cell } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, Cell } from "recharts";
 import {
   ChartConfig,
   ChartContainer,
@@ -82,8 +82,8 @@ export default function DashboardPage() {
   };
 
   const budgetSplitData = [
-    { name: 'Bookings', amount: trip.totalBookingsCost || (trip.meta?.budget * 0.6) || 0, color: 'hsl(var(--primary))' },
-    { name: 'Daily Exp', amount: trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4) || 0, color: 'hsl(var(--accent))' },
+    { name: 'Slot 1: Bookings', amount: trip.totalBookingsCost || (trip.meta?.budget * 0.6) || 0, color: 'hsl(var(--primary))' },
+    { name: 'Slot 2: Daily Exp', amount: trip.totalDailyExpensesCost || (trip.meta?.budget * 0.4) || 0, color: 'hsl(var(--accent))' },
   ];
 
   return (
@@ -94,7 +94,7 @@ export default function DashboardPage() {
             <span className="bg-primary/10 p-2 rounded-xl text-primary"><Navigation className="h-6 w-6" /></span>
             Trip to {trip.meta?.destination}
           </h1>
-          <p className="text-muted-foreground mt-1">Budget effectively allocated between Bookings and Expenses.</p>
+          <p className="text-muted-foreground mt-1">Budget effectively allocated between Bookings and Expenses slots.</p>
         </div>
         <div className="flex gap-2">
           <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary px-4 py-1.5 rounded-full font-bold">
@@ -116,7 +116,7 @@ export default function DashboardPage() {
                 <BookmarkCheck className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 1: Bookings</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Slot 1: Major Bookings</p>
                 <p className="text-2xl font-headline font-bold">₹{(trip.totalBookingsCost || (trip.meta?.budget * 0.6)).toLocaleString()}</p>
               </div>
             </div>
@@ -152,7 +152,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Quick Route Overview</h3>
                 <div className="flex items-center justify-between relative px-4">
-                  <div className="absolute top-1/2 left-0 w-full h-0.5 bg-dashed border-t-2 border-dashed border-primary/20 -translate-y-1/2 z-0" />
+                  <div className="absolute top-1/2 left-0 w-full h-0.5 border-t-2 border-dashed border-primary/20 -translate-y-1/2 z-0" />
                   
                   <div className="relative z-10 flex flex-col items-center gap-2">
                     <div className="h-12 w-12 rounded-full bg-background border-2 border-primary flex items-center justify-center shadow-xl">
@@ -223,27 +223,6 @@ export default function DashboardPage() {
               <p className="text-muted-foreground leading-relaxed mb-6 italic border-l-4 border-primary/30 pl-4">
                 "{trip.overallTravelPlan || "An optimized plan focusing on your interests and current weather."}"
               </p>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/5">
-                  <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
-                    <Hotel className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm">Accommodation</h4>
-                    <p className="text-xs text-muted-foreground mt-1">Recommended stays aligned with your budget slot.</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/5">
-                  <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
-                    <Activity className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm">Activities</h4>
-                    <p className="text-xs text-muted-foreground mt-1">{trip.itinerary?.length ? trip.itinerary.length * 3 : 5}+ items planned across {trip.meta?.numberOfDays} days.</p>
-                  </div>
-                </div>
-              </div>
             </CardContent>
           </Card>
 
@@ -251,9 +230,9 @@ export default function DashboardPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-primary" />
-                Budget Allocation
+                Budget Slot Utilization
               </CardTitle>
-              <CardDescription>Comparison between Upfront Bookings and Daily Expenses</CardDescription>
+              <CardDescription>Comparison between Slot 1 (Bookings) and Slot 2 (Daily Expenses)</CardDescription>
             </CardHeader>
             <CardContent>
               <ChartContainer config={chartConfig} className="h-[250px] w-full">
@@ -309,7 +288,7 @@ export default function DashboardPage() {
             </div>
             <CardHeader>
               <CardTitle className="text-xl font-headline text-primary">Booking Agent</CardTitle>
-              <CardDescription>Let our AI agents secure your flights and hotels automatically.</CardDescription>
+              <CardDescription>Secure your flights and hotels within your Slot 1 budget.</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
               <Button asChild className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl shadow-lg shadow-primary/20">

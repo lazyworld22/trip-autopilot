@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -30,7 +30,6 @@ export default function BookingsPage() {
   const [isBookingAll, setIsBookingAll] = useState(false);
   const [progress, setProgress] = useState(0);
   
-  // Track which segments are selected for auto-booking
   const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set(['transport', 'hotel', 'car']));
 
   useEffect(() => {
@@ -40,29 +39,26 @@ export default function BookingsPage() {
     }
   }, []);
 
-  // Calculate market-realistic prices constrained by the user's budget
+  // Slot 1 Budget (Bookings) - Ensure estimates are valid for transport mode
   const prices = useMemo(() => {
     if (!trip) return { transport: 0, hotel: 0, car: 0 };
     
-    const totalBudget = trip.meta?.budget || 50000;
-    const days = trip.meta?.numberOfDays || 1;
-    const people = trip.meta?.numberOfPeople || 1;
+    // Slot 1 is Major Bookings. It usually takes ~60-70% of total budget if flying.
+    const slot1Budget = trip.totalBookingsCost || (trip.meta?.budget * 0.6) || 30000;
+    const mode = trip.meta?.transportMode?.toLowerCase() || 'flight';
     
-    // Allocate budget segments (Roughly: 30% Transport, 50% Hotel, 20% Local Car)
-    // We aim for the total of these to be slightly under the total budget
-    const transportTarget = totalBudget * 0.3;
-    const hotelTarget = totalBudget * 0.45;
-    const carTarget = totalBudget * 0.15;
+    // Valid Market Proportions for Slot 1
+    let transportProp = 0.4; // 40% of Slot 1 for transport
+    let hotelProp = 0.5;     // 50% of Slot 1 for hotel
+    let carProp = 0.1;       // 10% of Slot 1 for local car
 
-    // Add slight randomization while keeping it realistic and under the target
-    const transportVal = transportTarget * (0.8 + Math.random() * 0.2);
-    const hotelVal = hotelTarget * (0.8 + Math.random() * 0.2);
-    const carVal = carTarget * (0.8 + Math.random() * 0.2);
+    if (mode === 'train') { transportProp = 0.2; hotelProp = 0.7; }
+    if (mode === 'car' || mode === 'bike') { transportProp = 0.15; hotelProp = 0.75; }
 
     return {
-      transport: Math.round(transportVal),
-      hotel: Math.round(hotelVal),
-      car: Math.round(carVal)
+      transport: Math.round(slot1Budget * transportProp),
+      hotel: Math.round(slot1Budget * hotelProp),
+      car: Math.round(slot1Budget * carProp)
     };
   }, [trip]);
 
@@ -74,7 +70,8 @@ export default function BookingsPage() {
     return sum;
   }, [selectedSegments, prices]);
 
-  const isOverBudget = trip?.meta?.budget && totalBookingCost > trip.meta.budget;
+  const slot1BudgetLimit = trip?.totalBookingsCost || (trip?.meta?.budget * 0.6) || 0;
+  const isOverSlotBudget = totalBookingCost > slot1BudgetLimit;
 
   const toggleSegment = (id: string) => {
     const next = new Set(selectedSegments);
@@ -115,21 +112,15 @@ export default function BookingsPage() {
       setProgress(Math.min(Math.round(currentProgress), 100));
     }
 
-    segments.forEach(s => {
-      if (!selectedSegments.has(s.id) && s.status === 'idle') {
-        s.setStatus('skipped');
-      }
-    });
-
     setIsBookingAll(false);
   };
 
   const getTransportUI = () => {
     const mode = trip?.meta?.transportMode?.toLowerCase() || 'flight';
     switch (mode) {
-      case 'train': return { icon: <Train className="h-6 w-6" />, label: 'Express Train Ticket', desc: 'Reserved Seating' };
-      case 'car': return { icon: <Car className="h-6 w-6" />, label: 'Primary Road Transport', desc: 'Fuel & Highway Permits' };
-      case 'bike': return { icon: <Bike className="h-6 w-6" />, label: 'Motorbike Rental/Fuel', desc: 'Touring Class' };
+      case 'train': return { icon: <Train className="h-6 w-6" />, label: 'Train Reservation', desc: 'Express Sleeper Class' };
+      case 'car': return { icon: <Car className="h-6 w-6" />, label: 'Fuel & Highway Tolls', desc: 'Road Trip Allocation' };
+      case 'bike': return { icon: <Bike className="h-6 w-6" />, label: 'Bike Rental/Fuel', desc: 'Touring Logistics' };
       default: return { icon: <Plane className="h-6 w-6" />, label: 'Round Trip Flight', desc: 'Economy Class' };
     }
   };
@@ -142,8 +133,8 @@ export default function BookingsPage() {
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-headline font-bold">Booking Agent</h1>
-          <p className="text-muted-foreground">AI agents secure your reservations within your ₹{trip.meta?.budget?.toLocaleString()} budget.</p>
+          <h1 className="text-3xl font-headline font-bold">Booking Agent (Slot 1)</h1>
+          <p className="text-muted-foreground">Agents secure Slot 1 bookings within your ₹{slot1BudgetLimit.toLocaleString()} limit.</p>
         </div>
         {!isBookingAll && (
           <Button 
@@ -158,11 +149,11 @@ export default function BookingsPage() {
         )}
       </div>
 
-      {isOverBudget && (
+      {isOverSlotBudget && (
         <Card className="border-destructive/50 bg-destructive/10">
           <CardContent className="p-4 flex items-center gap-3 text-destructive">
             <AlertCircle className="h-5 w-5" />
-            <p className="text-sm font-bold">Warning: Selected bookings exceed your total trip budget of ₹{trip.meta.budget.toLocaleString()}.</p>
+            <p className="text-sm font-bold">Warning: Selection exceeds Slot 1 (Bookings) budget of ₹{slot1BudgetLimit.toLocaleString()}.</p>
           </CardContent>
         </Card>
       )}
@@ -172,7 +163,7 @@ export default function BookingsPage() {
           <CardContent className="p-6 space-y-4">
             <div className="flex justify-between items-center text-primary">
                <span className="font-headline font-bold flex items-center gap-2">
-                 <Loader2 className="h-5 w-5 animate-spin" /> Securing budget-friendly options...
+                 <Loader2 className="h-5 w-5 animate-spin" /> Securing valid {trip.meta?.transportMode} options...
                </span>
                <span>{progress}%</span>
             </div>
@@ -198,13 +189,13 @@ export default function BookingsPage() {
                 </div>
                 <div>
                   <Label htmlFor="check-transport" className="text-xl font-headline font-bold cursor-pointer">{transportUI.label}</Label>
-                  <p className="text-sm text-muted-foreground">{transportUI.desc} • To {trip.meta?.destination}</p>
+                  <p className="text-sm text-muted-foreground">{transportUI.desc} • Valid for {trip.meta?.transportMode}</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
                   <p className="font-bold text-xl">₹{prices.transport.toLocaleString()}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Budget Estimate</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Market Estimate</p>
                 </div>
                 <div className="w-32 flex justify-end">
                    {transportStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
@@ -245,7 +236,6 @@ export default function BookingsPage() {
                    {hotelStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
                    {hotelStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
                    {hotelStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
-                   {hotelStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
@@ -268,7 +258,7 @@ export default function BookingsPage() {
                 </div>
                 <div>
                   <Label htmlFor="check-car" className="text-xl font-headline font-bold cursor-pointer">Local Transport</Label>
-                  <p className="text-sm text-muted-foreground">Budget commute & highway permits</p>
+                  <p className="text-sm text-muted-foreground">Commute within {trip.meta?.destination}</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
@@ -280,7 +270,6 @@ export default function BookingsPage() {
                    {carStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
                    {carStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
                    {carStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
-                   {carStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
@@ -292,10 +281,10 @@ export default function BookingsPage() {
         <CardContent className="p-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
             <Zap className="h-5 w-5 text-primary" />
-            <p className="text-sm font-medium">Selected bookings total <strong>₹{totalBookingCost.toLocaleString()}</strong>, fitting within your ₹{trip.meta?.budget?.toLocaleString()} budget plan.</p>
+            <p className="text-sm font-medium">Selected Slot 1 bookings total <strong>₹{totalBookingCost.toLocaleString()}</strong>.</p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Selection Cost</p>
+            <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Selection</p>
             <p className="text-2xl font-headline font-bold text-primary">₹{totalBookingCost.toLocaleString()}</p>
           </div>
         </CardContent>
