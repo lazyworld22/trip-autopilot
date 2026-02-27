@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for generating comprehensive trip itineraries.
+ * @fileOverview A Genkit flow for generating comprehensive trip itineraries with strict budget enforcement.
  *
  * - generateItinerary - A function that handles the trip itinerary generation process.
  * - ItineraryGeneratorInput - The input type for the generateItinerary function.
@@ -67,14 +67,16 @@ const prompt = ai.definePrompt({
   prompt: `You are an expert travel planner. Create an amazing, day-wise trip itinerary in the language: {{{language}}}.
 
 STRICT BUDGET ENFORCEMENT: The total budget for the ENTIRE trip is ₹{{{budget}}} for {{{numberOfPeople}}} people. 
-The "overallEstimatedCost" MUST NOT EXCEED ₹{{{budget}}}. If the budget is low, suggest budget-friendly hostels, street food, and free activities.
+The "overallEstimatedCost" (the sum of all daily costs) MUST NOT EXCEED ₹{{{budget}}}. This is a hard limit.
+If the budget is low, prioritize free activities, street food, and budget hostels.
 
-OVERALL SUMMARY: Provide a VERY CONCISE overall summary (max 20 words) in the "overallTravelPlan" field.
+Daily Cost Calculation:
+For each day, the "estimatedDayCost" should include food, local transport, and activity fees for ALL {{{numberOfPeople}}} people.
 
 User Preferences:
 Destination: {{{destination}}}
 Days: {{{numberOfDays}}}
-Budget: ₹{{{budget}}} (Total)
+Budget: ₹{{{budget}}} (Total Hard Limit)
 People: {{{numberOfPeople}}}
 Interests: {{#each interests}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}
 Transport: {{{transportMode}}}
@@ -85,9 +87,7 @@ Weather Forecasts:
 - {{{this.date}}}: {{{this.forecast}}}
 {{/each}}
 
-Generate a detailed itinerary including daily costs in ₹, food suggestions, and activities. 
-Ensure the total cost (overallEstimatedCost) is accurately calculated as the sum of all daily costs plus any fixed transport costs.
-Ensure the suggestions are consistent with the selected mode: {{{transportMode}}}.`,
+Generate a detailed itinerary ensuring the sum of all estimatedDayCost fields plus any significant arrival/departure costs is <= ₹{{{budget}}}.`,
 });
 
 const itineraryGeneratorFlow = ai.defineFlow(

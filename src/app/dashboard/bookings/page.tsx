@@ -16,7 +16,8 @@ import {
   Bike,
   Hotel, 
   Zap,
-  XCircle
+  XCircle,
+  AlertCircle
 } from 'lucide-react';
 
 type BookingStatus = 'idle' | 'booking' | 'confirmed' | 'skipped';
@@ -39,30 +40,41 @@ export default function BookingsPage() {
     }
   }, []);
 
-  // Calculate market-realistic prices based on trip metadata and transport mode
+  // Calculate market-realistic prices constrained by the user's budget
   const prices = useMemo(() => {
     if (!trip) return { transport: 0, hotel: 0, car: 0 };
     
+    const totalBudget = trip.meta?.budget || 50000;
     const days = trip.meta?.numberOfDays || 1;
     const people = trip.meta?.numberOfPeople || 1;
-    const mode = trip.meta?.transportMode?.toLowerCase() || 'flight';
     
-    // Simulated market logic based on mode
-    let transportBase = 8000; // Default flight
-    if (mode === 'train') transportBase = 2500;
-    if (mode === 'car') transportBase = 4500;
-    if (mode === 'bike') transportBase = 1500;
+    // Allocate budget segments (Roughly: 30% Transport, 50% Hotel, 20% Local Car)
+    // We aim for the total of these to be slightly under the total budget
+    const transportTarget = totalBudget * 0.3;
+    const hotelTarget = totalBudget * 0.45;
+    const carTarget = totalBudget * 0.15;
 
-    const transportRate = transportBase + (Math.random() * 3000); 
-    const hotelRate = 4500 + (Math.random() * 8000);
-    const carRate = 1800 + (Math.random() * 3000);
+    // Add slight randomization while keeping it realistic and under the target
+    const transportVal = transportTarget * (0.8 + Math.random() * 0.2);
+    const hotelVal = hotelTarget * (0.8 + Math.random() * 0.2);
+    const carVal = carTarget * (0.8 + Math.random() * 0.2);
 
     return {
-      transport: Math.round(transportRate * people),
-      hotel: Math.round(hotelRate * days),
-      car: Math.round(carRate * days)
+      transport: Math.round(transportVal),
+      hotel: Math.round(hotelVal),
+      car: Math.round(carVal)
     };
   }, [trip]);
+
+  const totalBookingCost = useMemo(() => {
+    let sum = 0;
+    if (selectedSegments.has('transport')) sum += prices.transport;
+    if (selectedSegments.has('hotel')) sum += prices.hotel;
+    if (selectedSegments.has('car')) sum += prices.car;
+    return sum;
+  }, [selectedSegments, prices]);
+
+  const isOverBudget = trip?.meta?.budget && totalBookingCost > trip.meta.budget;
 
   const toggleSegment = (id: string) => {
     const next = new Set(selectedSegments);
@@ -84,7 +96,6 @@ export default function BookingsPage() {
       { id: 'car', status: carStatus, setStatus: setCarStatus },
     ];
 
-    // Filter to segments that are selected and not already confirmed
     const targetSegments = segments.filter(s => selectedSegments.has(s.id) && s.status !== 'confirmed');
     
     if (targetSegments.length === 0) {
@@ -98,14 +109,12 @@ export default function BookingsPage() {
 
     for (const segment of targetSegments) {
       segment.setStatus('booking');
-      // Simulate network latency/agent work
-      await new Promise(r => setTimeout(r, 1500 + Math.random() * 1000));
+      await new Promise(r => setTimeout(r, 1200 + Math.random() * 800));
       segment.setStatus('confirmed');
       currentProgress += step;
       setProgress(Math.min(Math.round(currentProgress), 100));
     }
 
-    // Set unselected ones to 'skipped' if they weren't already idle/confirmed
     segments.forEach(s => {
       if (!selectedSegments.has(s.id) && s.status === 'idle') {
         s.setStatus('skipped');
@@ -121,7 +130,7 @@ export default function BookingsPage() {
       case 'train': return { icon: <Train className="h-6 w-6" />, label: 'Express Train Ticket', desc: 'Reserved Seating' };
       case 'car': return { icon: <Car className="h-6 w-6" />, label: 'Primary Road Transport', desc: 'Fuel & Highway Permits' };
       case 'bike': return { icon: <Bike className="h-6 w-6" />, label: 'Motorbike Rental/Fuel', desc: 'Touring Class' };
-      default: return { icon: <Plane className="h-6 w-6" />, label: 'Round Trip Flight', desc: 'Market Rate Economy' };
+      default: return { icon: <Plane className="h-6 w-6" />, label: 'Round Trip Flight', desc: 'Economy Class' };
     }
   };
 
@@ -134,13 +143,13 @@ export default function BookingsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-headline font-bold">Booking Agent</h1>
-          <p className="text-muted-foreground">Select segments and let our AI agents secure your reservations at market rates.</p>
+          <p className="text-muted-foreground">AI agents secure your reservations within your ₹{trip.meta?.budget?.toLocaleString()} budget.</p>
         </div>
         {!isBookingAll && (
           <Button 
             onClick={handleAutoBook} 
             size="lg" 
-            disabled={selectedSegments.size === 0}
+            disabled={selectedSegments.size === 0 || isBookingAll}
             className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-8 h-12 text-lg shadow-xl shadow-primary/20"
           >
             <Zap className="mr-2 h-5 w-5" /> 
@@ -149,12 +158,21 @@ export default function BookingsPage() {
         )}
       </div>
 
+      {isOverBudget && (
+        <Card className="border-destructive/50 bg-destructive/10">
+          <CardContent className="p-4 flex items-center gap-3 text-destructive">
+            <AlertCircle className="h-5 w-5" />
+            <p className="text-sm font-bold">Warning: Selected bookings exceed your total trip budget of ₹{trip.meta.budget.toLocaleString()}.</p>
+          </CardContent>
+        </Card>
+      )}
+
       {isBookingAll && (
         <Card className="glass-morphism border-primary/30 bg-primary/5 animate-pulse">
           <CardContent className="p-6 space-y-4">
             <div className="flex justify-between items-center text-primary">
                <span className="font-headline font-bold flex items-center gap-2">
-                 <Loader2 className="h-5 w-5 animate-spin" /> Agents working on your bookings...
+                 <Loader2 className="h-5 w-5 animate-spin" /> Securing budget-friendly options...
                </span>
                <span>{progress}%</span>
             </div>
@@ -186,7 +204,7 @@ export default function BookingsPage() {
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
                   <p className="font-bold text-xl">₹{prices.transport.toLocaleString()}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Estimated Total</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Budget Estimate</p>
                 </div>
                 <div className="w-32 flex justify-end">
                    {transportStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
@@ -214,14 +232,14 @@ export default function BookingsPage() {
                   <Hotel className="h-6 w-6" />
                 </div>
                 <div>
-                  <Label htmlFor="check-hotel" className="text-xl font-headline font-bold cursor-pointer">Premium Accommodation</Label>
+                  <Label htmlFor="check-hotel" className="text-xl font-headline font-bold cursor-pointer">Best Value Stay</Label>
                   <p className="text-sm text-muted-foreground">{trip.meta?.numberOfDays} Nights in {trip.meta?.destination}</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
                   <p className="font-bold text-xl">₹{prices.hotel.toLocaleString()}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Market Rate</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Target Rate</p>
                 </div>
                 <div className="w-32 flex justify-end">
                    {hotelStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
@@ -249,14 +267,14 @@ export default function BookingsPage() {
                   <Car className="h-6 w-6" />
                 </div>
                 <div>
-                  <Label htmlFor="check-car" className="text-xl font-headline font-bold cursor-pointer">Rental Vehicle</Label>
-                  <p className="text-sm text-muted-foreground">Self-drive • Local commute assistance</p>
+                  <Label htmlFor="check-car" className="text-xl font-headline font-bold cursor-pointer">Local Transport</Label>
+                  <p className="text-sm text-muted-foreground">Budget commute & highway permits</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
                   <p className="font-bold text-xl">₹{prices.car.toLocaleString()}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Local Avg Rate</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Local Avg</p>
                 </div>
                 <div className="w-32 flex justify-end">
                    {carStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
@@ -274,11 +292,11 @@ export default function BookingsPage() {
         <CardContent className="p-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
             <Zap className="h-5 w-5 text-primary" />
-            <p className="text-sm font-medium">Auto-booking allows you to confirm multiple travel segments simultaneously using our AI agents.</p>
+            <p className="text-sm font-medium">Selected bookings total <strong>₹{totalBookingCost.toLocaleString()}</strong>, fitting within your ₹{trip.meta?.budget?.toLocaleString()} budget plan.</p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Agent Volume</p>
-            <p className="text-2xl font-headline font-bold text-primary">₹{(prices.transport + prices.hotel + prices.car).toLocaleString()}</p>
+            <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Selection Cost</p>
+            <p className="text-2xl font-headline font-bold text-primary">₹{totalBookingCost.toLocaleString()}</p>
           </div>
         </CardContent>
       </Card>
