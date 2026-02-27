@@ -19,7 +19,8 @@ import {
   Bike,
   Compass,
   Clock,
-  Navigation
+  Navigation,
+  Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
 
