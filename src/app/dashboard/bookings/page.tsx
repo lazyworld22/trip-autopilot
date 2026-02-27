@@ -11,8 +11,10 @@ import {
   Loader2, 
   CheckCircle2, 
   Plane, 
+  Train,
+  Car,
+  Bike,
   Hotel, 
-  Car, 
   Zap,
   XCircle
 } from 'lucide-react';
@@ -21,14 +23,14 @@ type BookingStatus = 'idle' | 'booking' | 'confirmed' | 'skipped';
 
 export default function BookingsPage() {
   const [trip, setTrip] = useState<any>(null);
-  const [flightStatus, setFlightStatus] = useState<BookingStatus>('idle');
+  const [transportStatus, setTransportStatus] = useState<BookingStatus>('idle');
   const [hotelStatus, setHotelStatus] = useState<BookingStatus>('idle');
   const [carStatus, setCarStatus] = useState<BookingStatus>('idle');
   const [isBookingAll, setIsBookingAll] = useState(false);
   const [progress, setProgress] = useState(0);
   
   // Track which segments are selected for auto-booking
-  const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set(['flight', 'hotel', 'car']));
+  const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set(['transport', 'hotel', 'car']));
 
   useEffect(() => {
     const data = localStorage.getItem('currentTrip');
@@ -37,20 +39,26 @@ export default function BookingsPage() {
     }
   }, []);
 
-  // Calculate market-realistic prices based on trip metadata
+  // Calculate market-realistic prices based on trip metadata and transport mode
   const prices = useMemo(() => {
-    if (!trip) return { flight: 0, hotel: 0, car: 0 };
+    if (!trip) return { transport: 0, hotel: 0, car: 0 };
     
     const days = trip.meta?.numberOfDays || 1;
     const people = trip.meta?.numberOfPeople || 1;
+    const mode = trip.meta?.transportMode?.toLowerCase() || 'flight';
     
-    // Simulated market logic
-    const flightBase = 8000 + (Math.random() * 15000); 
+    // Simulated market logic based on mode
+    let transportBase = 8000; // Default flight
+    if (mode === 'train') transportBase = 2500;
+    if (mode === 'car') transportBase = 4500;
+    if (mode === 'bike') transportBase = 1500;
+
+    const transportRate = transportBase + (Math.random() * 3000); 
     const hotelRate = 4500 + (Math.random() * 8000);
     const carRate = 1800 + (Math.random() * 3000);
 
     return {
-      flight: Math.round(flightBase * people),
+      transport: Math.round(transportRate * people),
       hotel: Math.round(hotelRate * days),
       car: Math.round(carRate * days)
     };
@@ -71,7 +79,7 @@ export default function BookingsPage() {
     setProgress(0);
 
     const segments = [
-      { id: 'flight', status: flightStatus, setStatus: setFlightStatus },
+      { id: 'transport', status: transportStatus, setStatus: setTransportStatus },
       { id: 'hotel', status: hotelStatus, setStatus: setHotelStatus },
       { id: 'car', status: carStatus, setStatus: setCarStatus },
     ];
@@ -107,7 +115,19 @@ export default function BookingsPage() {
     setIsBookingAll(false);
   };
 
+  const getTransportUI = () => {
+    const mode = trip?.meta?.transportMode?.toLowerCase() || 'flight';
+    switch (mode) {
+      case 'train': return { icon: <Train className="h-6 w-6" />, label: 'Express Train Ticket', desc: 'Reserved Seating' };
+      case 'car': return { icon: <Car className="h-6 w-6" />, label: 'Primary Road Transport', desc: 'Fuel & Highway Permits' };
+      case 'bike': return { icon: <Bike className="h-6 w-6" />, label: 'Motorbike Rental/Fuel', desc: 'Touring Class' };
+      default: return { icon: <Plane className="h-6 w-6" />, label: 'Round Trip Flight', desc: 'Market Rate Economy' };
+    }
+  };
+
   if (!trip) return null;
+
+  const transportUI = getTransportUI();
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -144,35 +164,35 @@ export default function BookingsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6">
-        {/* Flight Card */}
-        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${flightStatus === 'confirmed' ? 'border-green-500/50' : selectedSegments.has('flight') ? '' : 'opacity-60'}`}>
+        {/* Dynamic Transport Card */}
+        <Card className={`glass-morphism border-primary/20 transition-all duration-500 ${transportStatus === 'confirmed' ? 'border-green-500/50' : selectedSegments.has('transport') ? '' : 'opacity-60'}`}>
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row justify-between gap-6 items-center">
               <div className="flex gap-4 items-center w-full sm:w-auto">
                 <Checkbox 
-                  id="check-flight" 
-                  checked={selectedSegments.has('flight')} 
-                  onCheckedChange={() => toggleSegment('flight')}
-                  disabled={isBookingAll || flightStatus === 'confirmed'}
+                  id="check-transport" 
+                  checked={selectedSegments.has('transport')} 
+                  onCheckedChange={() => toggleSegment('transport')}
+                  disabled={isBookingAll || transportStatus === 'confirmed'}
                 />
-                <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${flightStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
-                  <Plane className="h-6 w-6" />
+                <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 ${transportStatus === 'confirmed' ? 'bg-green-500/20 text-green-400' : 'bg-primary/20 text-primary'}`}>
+                  {transportUI.icon}
                 </div>
                 <div>
-                  <Label htmlFor="check-flight" className="text-xl font-headline font-bold cursor-pointer">Round Trip Flight</Label>
-                  <p className="text-sm text-muted-foreground">To {trip.meta?.destination} • Market Rate Estimate</p>
+                  <Label htmlFor="check-transport" className="text-xl font-headline font-bold cursor-pointer">{transportUI.label}</Label>
+                  <p className="text-sm text-muted-foreground">{transportUI.desc} • To {trip.meta?.destination}</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
                 <div className="text-right">
-                  <p className="font-bold text-xl">₹{prices.flight.toLocaleString()}</p>
+                  <p className="font-bold text-xl">₹{prices.transport.toLocaleString()}</p>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Estimated Total</p>
                 </div>
                 <div className="w-32 flex justify-end">
-                   {flightStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
-                   {flightStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
-                   {flightStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
-                   {flightStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
+                   {transportStatus === 'idle' && <Badge variant="outline">Idle</Badge>}
+                   {transportStatus === 'booking' && <div className="flex items-center gap-2 text-primary text-sm animate-pulse"><Loader2 className="h-3 w-3 animate-spin" /> Booking...</div>}
+                   {transportStatus === 'confirmed' && <div className="flex items-center gap-2 text-green-400 text-sm font-bold"><CheckCircle2 className="h-4 w-4" /> Confirmed</div>}
+                   {transportStatus === 'skipped' && <div className="flex items-center gap-2 text-muted-foreground text-sm"><XCircle className="h-4 w-4" /> Skipped</div>}
                 </div>
               </div>
             </div>
@@ -230,7 +250,7 @@ export default function BookingsPage() {
                 </div>
                 <div>
                   <Label htmlFor="check-car" className="text-xl font-headline font-bold cursor-pointer">Rental Vehicle</Label>
-                  <p className="text-sm text-muted-foreground">Self-drive • Full duration of trip</p>
+                  <p className="text-sm text-muted-foreground">Self-drive • Local commute assistance</p>
                 </div>
               </div>
               <div className="flex items-center gap-8 w-full sm:w-auto justify-between sm:justify-end">
@@ -258,7 +278,7 @@ export default function BookingsPage() {
           </div>
           <div className="text-right">
             <p className="text-[10px] text-muted-foreground uppercase font-bold">Total Agent Volume</p>
-            <p className="text-2xl font-headline font-bold text-primary">₹{(prices.flight + prices.hotel + prices.car).toLocaleString()}</p>
+            <p className="text-2xl font-headline font-bold text-primary">₹{(prices.transport + prices.hotel + prices.car).toLocaleString()}</p>
           </div>
         </CardContent>
       </Card>
