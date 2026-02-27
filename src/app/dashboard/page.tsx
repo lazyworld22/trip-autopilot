@@ -32,7 +32,9 @@ import {
   Info,
   ShieldCheck,
   Clock,
-  Star
+  Star,
+  ThermometerSun,
+  Umbrella
 } from 'lucide-react';
 import Link from 'next/link';
 import { Bar, BarChart, CartesianGrid, XAxis, Cell } from "recharts";
@@ -117,6 +119,36 @@ export default function DashboardPage() {
           </Badge>
         </div>
       </div>
+
+      {/* Weather & Seasonal Insights */}
+      <Card className="glass-morphism border-accent/20 bg-accent/5">
+        <CardContent className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-accent/20 flex items-center justify-center text-accent shrink-0">
+                <ThermometerSun className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-accent mb-1">Seasonal Report</h3>
+                <p className="text-lg font-medium leading-snug">
+                  {trip.seasonalSummary || "Perfect travel window: moderate crowds and stable conditions."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary shrink-0">
+                <Umbrella className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-widest text-primary mb-1">Weather Outlook</h3>
+                <p className="text-lg font-medium leading-snug">
+                  {trip.weatherOutlook || "Expect clear mornings with mild evening humidity."}
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Budget Slot Overview */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

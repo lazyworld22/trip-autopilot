@@ -40,6 +40,8 @@ const ItineraryGeneratorOutputSchema = z.object({
   overallTravelPlan: z.string().describe('A VERY CONCISE, one-sentence summary of the overall travel plan.'),
   recommendedPlaces: z.array(z.string()).describe('Additional recommended places.'),
   marketAuditNotes: z.string().describe('A brief note about current market conditions for this destination/transport (e.g., "Peak season flight prices accounted for").'),
+  seasonalSummary: z.string().describe('A brief summary of the current season at the destination (e.g., "Peak summer: expect high crowds and clear skies").'),
+  weatherOutlook: z.string().describe('A consolidated weather outlook for the entire trip duration.'),
 });
 export type ItineraryGeneratorOutput = z.infer<typeof ItineraryGeneratorOutputSchema>;
 
@@ -75,6 +77,10 @@ MARKET AUDIT (CRITICAL):
 - Validate if ₹{{{budget}}} is sufficient. If transport is "flight", ensure "totalBookingsCost" reflects real-world ticket prices for {{{numberOfPeople}}} people. 
 - If the budget is tight for the destination, adjust the hotel quality to "Budget/Economic" to ensure validity.
 - The grand total (Slot 1 + Slot 2) MUST NOT exceed ₹{{{budget}}}.
+
+SEASONAL & WEATHER AUDIT:
+- Provide a "seasonalSummary" describing the current season in {{{destination}}} for the start date {{{startDate}}}.
+- Provide a "weatherOutlook" summarizing the expected weather conditions for the entire {{{numberOfDays}}} days.
 
 User Preferences:
 Destination: {{{destination}}}
