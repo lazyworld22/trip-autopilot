@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -12,7 +11,8 @@ import {
   Clock, 
   ShieldAlert,
   Coffee,
-  LocateFixed
+  LocateFixed,
+  MapPin
 } from 'lucide-react';
 
 export default function MapPage() {
