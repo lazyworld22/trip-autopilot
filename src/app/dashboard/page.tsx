@@ -71,6 +71,8 @@ export default function DashboardPage() {
   const [rePlanOpen, setRePlanOpen] = useState(false);
   const [changeRequest, setChangeRequest] = useState('');
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
+  const [trip, setTrip] = useState<any>(null);
+  const [isMemoryLoaded, setIsMemoryLoaded] = useState(false);
 
   // Persistent Trip Memory Query
   const tripsQuery = useMemoFirebase(() => {
@@ -84,12 +86,24 @@ export default function DashboardPage() {
 
   const { data: tripsData, isLoading: isTripsLoading } = useCollection(tripsQuery);
   
-  // Use memory (Firestore) as primary, localStorage as fallback
-  const trip = useMemo(() => {
-    if (tripsData && tripsData.length > 0) return tripsData[0];
-    const localData = typeof window !== 'undefined' ? localStorage.getItem('currentTrip') : null;
-    return localData ? JSON.parse(localData) : null;
-  }, [tripsData]);
+  // Sync trip from Firestore or fallback to localStorage only after mount to prevent hydration errors
+  useEffect(() => {
+    if (!isTripsLoading) {
+      if (tripsData && tripsData.length > 0) {
+        setTrip(tripsData[0]);
+      } else {
+        const localData = localStorage.getItem('currentTrip');
+        if (localData) {
+          try {
+            setTrip(JSON.parse(localData));
+          } catch (e) {
+            console.error("Failed to parse local trip data", e);
+          }
+        }
+      }
+      setIsMemoryLoaded(true);
+    }
+  }, [tripsData, isTripsLoading]);
 
   const handleRePlan = async () => {
     if (!changeRequest.trim() || !trip) return;
@@ -123,6 +137,7 @@ export default function DashboardPage() {
       }
 
       localStorage.setItem('currentTrip', JSON.stringify(updatedTrip));
+      setTrip(updatedTrip);
       
       toast({
         title: "Trip Re-planned!",
@@ -141,7 +156,7 @@ export default function DashboardPage() {
     }
   };
 
-  if (isTripsLoading) {
+  if (isTripsLoading || !isMemoryLoaded) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

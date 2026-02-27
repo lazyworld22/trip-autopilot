@@ -33,6 +33,9 @@ export default function ItineraryPage() {
   const { user } = useUser();
   const db = useFirestore();
 
+  const [trip, setTrip] = useState<any>(null);
+  const [isMemoryLoaded, setIsMemoryLoaded] = useState(false);
+
   // Persistent Trip Memory Query
   const tripsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -45,14 +48,26 @@ export default function ItineraryPage() {
 
   const { data: tripsData, isLoading: isTripsLoading } = useCollection(tripsQuery);
   
-  // Memory lookup
-  const trip = useMemo(() => {
-    if (tripsData && tripsData.length > 0) return tripsData[0];
-    const localData = typeof window !== 'undefined' ? localStorage.getItem('currentTrip') : null;
-    return localData ? JSON.parse(localData) : null;
-  }, [tripsData]);
+  // Sync trip memory after mount to avoid hydration mismatch
+  useEffect(() => {
+    if (!isTripsLoading) {
+      if (tripsData && tripsData.length > 0) {
+        setTrip(tripsData[0]);
+      } else {
+        const localData = localStorage.getItem('currentTrip');
+        if (localData) {
+          try {
+            setTrip(JSON.parse(localData));
+          } catch (e) {
+            console.error("Failed to parse local trip data", e);
+          }
+        }
+      }
+      setIsMemoryLoaded(true);
+    }
+  }, [tripsData, isTripsLoading]);
 
-  if (isTripsLoading) {
+  if (isTripsLoading || !isMemoryLoaded) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
