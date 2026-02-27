@@ -17,6 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
+import { ModeToggle } from '@/components/mode-toggle';
 
 const menuItems = [
   { name: 'Overview', icon: LayoutDashboard, href: '/dashboard' },
@@ -41,12 +42,13 @@ export default function DashboardSidebar() {
   };
 
   return (
-    <aside className="hidden md:flex flex-col w-64 border-r border-white/10 glass-morphism h-screen fixed top-0 left-0 z-40">
-      <div className="p-6">
+    <aside className="hidden md:flex flex-col w-64 border-r border-border glass-morphism h-screen fixed top-0 left-0 z-40">
+      <div className="p-6 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <Plane className="h-6 w-6 text-accent" />
           <span className="font-headline font-bold text-xl">Autopilot</span>
         </Link>
+        <ModeToggle />
       </div>
 
       <nav className="flex-1 px-4 space-y-1">
@@ -59,7 +61,7 @@ export default function DashboardSidebar() {
               className={cn(
                 "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200",
                 isActive 
-                  ? "bg-primary text-primary-foreground font-medium" 
+                  ? "bg-primary text-primary-foreground font-medium shadow-lg shadow-primary/20" 
                   : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
               )}
             >
@@ -70,7 +72,7 @@ export default function DashboardSidebar() {
         })}
       </nav>
 
-      <div className="p-4 border-t border-white/10 space-y-2">
+      <div className="p-4 border-t border-border space-y-2">
         <button className="flex items-center gap-3 px-4 py-3 w-full text-muted-foreground hover:bg-white/5 hover:text-foreground rounded-xl">
           <Bell className="h-5 w-5" />
           <span>Notifications</span>
